@@ -56,8 +56,8 @@ function Heading({ children }: { children: ReactNode }) {
 }
 function Brand({ footer = false, dark = false }: { footer?: boolean; dark?: boolean }) {
   return <a href="#home" aria-label="Camp John Hay Hotels home" className="inline-flex shrink-0"><span className="flex shrink-0 items-center gap-3">
-    <img src={A + '8ed9e.svg'} alt="" width="34" height="34" className="hidden md:block" />
-    <img src={A + '679f4.svg'} alt="" width="28" height="28" className="md:hidden" />
+    <img src="/johnhaylogo.png" alt="" width="52" height="52" className="hidden h-[52px] w-[52px] object-contain md:block" />
+    <img src="/johnhaylogo.png" alt="" width="40" height="40" className="h-10 w-10 object-contain md:hidden" />
     <span className={`${medium} leading-5 tracking-[1.6px] transition-colors duration-300 ${dark ? 'text-[#2f2b2c]' : 'text-white'}`}><span className="block text-[16px]">{footer ? 'CAMP JOHN HAY HOTELS' : 'CAMP JOHN HAY'}</span><span className={`block text-[11px] leading-[14px] tracking-[1px] transition-colors duration-300 ${dark ? 'text-[#7a6332]' : 'text-[#f0dfb8]'}`}>{footer ? 'THE MANOR & FOREST LODGE' : 'HOTELS'}</span></span>
   </span></a>;
 }
