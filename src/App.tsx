@@ -67,20 +67,25 @@ function BookingBar({ page, variant = 'page', checkIn, checkOut, setCheckIn, set
   const hero = variant === 'hero';
   return <div id="booking" className={`relative mx-auto w-full min-w-0 max-w-full text-left text-[#2f2b2c] ${hero ? 'max-w-none' : 'max-w-[848px]'}`}>
     <div className={`grid w-full min-w-0 max-w-full border border-[#d5d2cc] bg-white ${hero ? 'shadow-[0_18px_45px_rgba(20,32,27,0.22)] md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]' : page === 'home' ? 'md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}`}>
-      <button onClick={() => setDatesOpen(!datesOpen)} aria-expanded={datesOpen} className="min-h-[64px] min-w-0 px-4 py-3 text-left md:min-h-[72px] md:border-r md:border-[#d5d2cc]">
+      <button type="button" onClick={() => setDatesOpen(!datesOpen)} aria-expanded={datesOpen} className="min-h-[64px] min-w-0 px-4 py-3 text-left md:min-h-[72px] md:border-r md:border-[#d5d2cc]">
         <span className={`${medium} mb-1 block text-[11px] leading-[14px] tracking-[1px] text-[#5a5556]`}>CHECK-IN & CHECK-OUT*</span>
         <span className="flex min-w-0 items-center gap-2 text-[#717976]"><Glyph name="calendar" className="size-[15px] shrink-0" />{checkIn && checkOut ? checkIn + ' — ' + checkOut : 'Select dates'}</span>
       </button>
       {page === 'home' && <div className="min-w-0 border-t border-[#d5d2cc] px-4 py-1 md:border-t-0 md:border-r md:py-2">
         <p className={`${medium} text-[11px] leading-4 tracking-[1px] text-[#5a5556]`}>GUESTS</p>
         <div className="flex min-w-0 items-center justify-between">
-          <button aria-label="Decrease guests" className="flex size-10 shrink-0 items-center justify-center md:size-11" onClick={() => setGuests(Math.max(1, guests - 1))}><img src={A + '0d889.svg'} alt="" width="14" height="14" /></button>
+          <button type="button" aria-label="Decrease guests" className="flex size-10 shrink-0 items-center justify-center md:size-11" onClick={() => setGuests(Math.max(1, guests - 1))}><img src={A + '0d889.svg'} alt="" width="14" height="14" /></button>
           <span className="whitespace-nowrap">{guests} {guests === 1 ? 'guest' : 'guests'}</span>
-          <button aria-label="Increase guests" className="flex size-10 shrink-0 items-center justify-center md:size-11" onClick={() => setGuests(Math.min(12, guests + 1))}><img src={A + 'db673.svg'} alt="" width="14" height="14" /></button>
+          <button type="button" aria-label="Increase guests" className="flex size-10 shrink-0 items-center justify-center md:size-11" onClick={() => setGuests(Math.min(12, guests + 1))}><img src={A + 'db673.svg'} alt="" width="14" height="14" /></button>
         </div>
       </div>}
-      <button onClick={() => checkIn && checkOut ? onBook() : setDatesOpen(true)} className={`${button} ${green} min-h-[52px] min-w-0 max-w-full px-3 md:min-h-[56px] md:px-4 xl:px-6`}>Check availability</button>
+      <button type="button" onClick={() => { if (checkIn && checkOut) { setDatesOpen(false); onBook(); } else { setDatesOpen(true); } }} className={`${button} ${green} min-h-[52px] min-w-0 max-w-full px-3 md:min-h-[56px] md:px-4 xl:px-6`}>Check availability</button>
     </div>
+    {datesOpen && <div className={`absolute left-0 z-[60] grid w-full gap-4 border border-[#d5d2cc] bg-white p-5 text-[#2f2b2c] shadow-xl sm:grid-cols-2 ${hero ? 'bottom-full mb-2 md:bottom-full md:mb-2' : 'top-full mt-2'}`}>
+      <label className="block"><span className={`${medium} block text-[11px] leading-[14px] tracking-[1px] text-[#5a5556]`}>Check-in</span><input autoFocus type="date" min={today} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut <= e.target.value) setCheckOut(''); }} className="mt-2 min-h-11 w-full border border-[#d5d2cc] px-3" /></label>
+      <label className="block"><span className={`${medium} block text-[11px] leading-[14px] tracking-[1px] text-[#5a5556]`}>Check-out</span><input type="date" min={checkIn || today} value={checkOut} onChange={e => setCheckOut(e.target.value)} className="mt-2 min-h-11 w-full border border-[#d5d2cc] px-3" /></label>
+      <button type="button" disabled={!checkIn || !checkOut || checkOut <= checkIn} onClick={() => setDatesOpen(false)} className={`${button} ${green} disabled:opacity-50 sm:col-span-2`}>Apply dates</button>
+    </div>}
   </div>;
 }
 
@@ -229,9 +234,9 @@ function HomeHero({ slides, active, setActive, bookingBar, onBook, onIntroActive
 
     <div className="relative z-10 flex w-full max-w-full min-w-0 flex-1 items-start justify-center px-3 py-3 md:items-center md:py-0">
       <div className="relative w-full max-w-full min-w-0 md:h-[86vh] md:min-h-[600px] md:w-[min(94vw,100%)]" style={{ filter: 'drop-shadow(0 30px 55px rgba(0,0,0,0.38))' }}>
-        <div className="relative min-w-0 w-full overflow-hidden transition-[clip-path,opacity] duration-[1300ms] ease-out motion-reduce:transition-none md:h-full" style={{ clipPath: intro ? 'inset(38% 34% 38% 34%)' : 'inset(0% 0% 0% 0%)', opacity: intro ? 0 : 1, transition: 'clip-path 1300ms cubic-bezier(0.22,1,0.36,1), opacity 300ms ease-out', willChange: 'clip-path' }} aria-hidden={intro || undefined} inert={intro || undefined}>
-          <div className="grid w-full max-w-full min-w-0 overflow-hidden border border-[#d5d2cc]/70 md:h-full md:grid-cols-[minmax(0,56%)_minmax(0,44%)] lg:grid-cols-[minmax(0,48%)_minmax(0,52%)]">
-            <div className="relative flex w-full max-w-full min-w-0 flex-col bg-[#fffdf9] px-6 pt-5 pb-4 text-[#2f2b2c] md:min-h-0 md:px-7 md:pt-[clamp(20px,3vh,32px)] md:pb-[clamp(128px,16.5vh,148px)] lg:px-8 xl:px-10">
+        <div className="relative min-w-0 w-full transition-[clip-path,opacity] duration-[1300ms] ease-out motion-reduce:transition-none md:h-full" style={{ clipPath: intro ? 'inset(38% 34% 38% 34%)' : 'inset(0% 0% 0% 0%)', opacity: intro ? 0 : 1, transition: 'clip-path 1300ms cubic-bezier(0.22,1,0.36,1), opacity 300ms ease-out', willChange: 'clip-path' }} aria-hidden={intro || undefined} inert={intro || undefined}>
+          <div className="grid w-full max-w-full min-w-0 border border-[#d5d2cc]/70 md:h-full md:grid-cols-[minmax(0,56%)_minmax(0,44%)] lg:grid-cols-[minmax(0,48%)_minmax(0,52%)]">
+            <div className="relative flex w-full max-w-full min-w-0 flex-col overflow-visible bg-[#fffdf9] px-6 pt-5 pb-4 text-[#2f2b2c] md:min-h-0 md:px-7 md:pt-[clamp(20px,3vh,32px)] md:pb-[clamp(128px,16.5vh,148px)] lg:px-8 xl:px-10">
               <div className="flex flex-1 flex-col justify-center py-4 md:py-[clamp(12px,2.5vh,24px)]">
                 <div key={current} className="animate-hero-copy-in">
                   <div className="mb-3 flex items-center gap-3 md:mb-[clamp(8px,1.2vh,12px)]">
