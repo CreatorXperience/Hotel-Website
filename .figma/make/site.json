@@ -1,1 +1,11 @@
-{}
+{
+  "title": "John Hay Hotels",
+  "description": "Quiet luxury among the pines of Camp John Hay, Baguio. Explore rooms, dining, events, and day tours at John Hay Hotels.",
+  "language": "en",
+  "icons": {
+    "icon": "/johnhaylogo.png"
+  },
+  "openGraph": {
+    "image": "https://campjohnhay-suite.com/assets/36051.png"
+  }
+}
