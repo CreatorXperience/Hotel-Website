@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Website content is public to read and editable only by approved editors.
+    match /site/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // An editor's access is granted by creating admins/{uid} in the console.
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Visitors can create bookings and upload receipt/payment selection without
+    // an account. Admins can read/manage all bookings.
+    match /bookings/{bookingId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['kind', 'status', 'reference', 'guestName', 'guestEmail', 'guestPhone', 'phpTotal', 'paymentOption', 'amountDuePhp', 'balancePhp', 'holdMinutes'])
+        && request.resource.data.kind in ['stay', 'daytour']
+        && request.resource.data.status == 'pending_payment'
+        && request.resource.data.guestName is string
+        && request.resource.data.guestEmail is string
+        && request.resource.data.guestPhone is string;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentOption', 'amountDuePhp', 'balancePhp', 'bankId', 'bankName', 'bankAccountName', 'bankAccountNumber', 'receiptUrl', 'receiptUploadedAt', 'status', 'confirmedAt'])
+        && request.resource.data.status in ['pending_payment', 'awaiting_confirmation', 'paid', 'cancelled', 'expired'];
+      allow delete: if isAdmin();
+    }
+  }
+}

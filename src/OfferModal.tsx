@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
+import { useContent, assetUrl } from './cms/content';
 
 type OfferModalProps = {
   isOpen?: boolean;
@@ -9,6 +10,8 @@ type OfferModalProps = {
 
 export default function OfferModal({ isOpen = true, onClose = () => {}, onBook = () => {} }: OfferModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const { content } = useContent();
+  const promo = content.promo;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,7 +46,7 @@ export default function OfferModal({ isOpen = true, onClose = () => {}, onBook =
         <div className="grid grid-cols-1 sm:grid-cols-[0.8fr_1.2fr]">
           <div className="relative h-32 overflow-hidden sm:h-auto sm:min-h-[300px]">
             <img
-              src="/assets/7df4c.png"
+              src={assetUrl(promo.image)}
               alt="Pine forest at Camp John Hay"
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -61,14 +64,14 @@ export default function OfferModal({ isOpen = true, onClose = () => {}, onBook =
               <X size={20} strokeWidth={1.4} />
             </button>
 
-            <p className="mb-2 text-[10px] tracking-[3px] text-[#d8bd80] uppercase">Limited offer</p>
+            <p className="mb-2 text-[10px] tracking-[3px] text-[#d8bd80] uppercase">{promo.eyebrow}</p>
 
             <h2 id="stay-offer-title" className="font-serif text-[32px] leading-[1.05] sm:text-[40px]">
-              Book 2 nights <span className="text-[#d8bd80] italic">get 1 free</span>
+              {promo.title} <span className="text-[#d8bd80] italic">{promo.emphasis}</span>
             </h2>
 
             <p className="mt-3 max-w-[34ch] text-sm leading-6 text-white/70">
-              Stay two nights and enjoy a complimentary third night.
+              {promo.description}
             </p>
 
             <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
@@ -77,7 +80,7 @@ export default function OfferModal({ isOpen = true, onClose = () => {}, onBook =
                 onClick={onBook}
                 className="group inline-flex items-center justify-between gap-6 bg-[#d8bd80] px-5 py-3.5 text-[#263a32] transition-colors duration-300 hover:bg-[#e5ce9c]"
               >
-                <span className="text-[10px] font-semibold tracking-[2.5px] uppercase">Book this offer</span>
+                <span className="text-[10px] font-semibold tracking-[2.5px] uppercase">{promo.ctaLabel}</span>
                 <ArrowUpRight
                   size={17}
                   className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"

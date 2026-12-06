@@ -1,25 +1,8 @@
 import { useState } from 'react';
-import {
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  Info,
-  MapPin,
-  Minus,
-  PawPrint,
-  Phone,
-  Plus,
-  Refrigerator,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-  Users,
-  Wifi,
-  Wind,
-} from 'lucide-react';
+import { useContent, assetUrl } from './cms/content';
+import { CalendarDays, ChevronDown, Clock, Info, MapPin, Minus, PawPrint, Plus, Share2, Users, Wifi } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-
-const A = '/assets/';
+import { roomAmenityIconMap, roomFeatureIconMap } from './cms/iconData';
 
 type RoomDetail = {
   title: string;
@@ -38,122 +21,46 @@ type RoomDetail = {
   description: string;
 };
 
-const roomDetails: Record<string, RoomDetail> = {
-  'Superior Room': {
-    title: 'Superior Room',
-    wing: 'Garden Wing',
-    gallery: ['92517.png', 'a9255.png', '36051.png', '2eb22.png', 'b6a9f.png', '5b416.png'],
-    price: 4732,
-    originalPrice: 9464,
-    capacity: 3,
-    baseGuests: 2,
-    maxAdults: 3,
-    maxChildren: 2,
-    extraGuestFee: 1200,
-    size: '38 sqm',
-    bed: 'Queen bed, sofa bed',
-    view: 'Garden',
-    description: 'Embrace Baguio’s pine-scented air in an elegant Superior Room, blending cozy mountain charm with John Hay Hotels’ timeless hospitality. Available in forest and garden views.',
-  },
-  'Deluxe Room': {
-    title: 'Deluxe Room',
-    wing: 'Garden Wing',
-    gallery: ['6fb0d.png', 'a9255.png', '36051.png', '2eb22.png', '41f38.png', '597cf.png'],
-    price: 5915,
-    originalPrice: 11830,
-    capacity: 4,
-    baseGuests: 2,
-    maxAdults: 4,
-    maxChildren: 2,
-    extraGuestFee: 1500,
-    size: '42 sqm',
-    bed: 'Two double beds',
-    view: 'Garden',
-    description: 'Wake to sweeping vistas from your balcony in a Deluxe Room, where refined interiors meet the cool mountain air and the gardens of Camp John Hay.',
-  },
-  'One-bedroom Suite': {
-    title: 'One-bedroom Suite',
-    wing: 'Garden Wing',
-    gallery: ['b6a9f.png', '92517.png', 'a9255.png', '36051.png', '2eb22.png', '597cf.png'],
-    price: 7735,
-    originalPrice: 15470,
-    capacity: 5,
-    baseGuests: 2,
-    maxAdults: 4,
-    maxChildren: 3,
-    extraGuestFee: 1500,
-    size: '68 sqm',
-    bed: 'King bed, sofa bed',
-    view: 'Pine forest',
-    description: 'A separate living and dining parlor, fireplace hearth, king master bedroom, and expansive veranda facing the Cordillera pine canopy make this suite a quiet mountain residence.',
-  },
-  'Deluxe Cabin Room': {
-    title: 'Deluxe Cabin Room',
-    wing: 'Forest Wing',
-    gallery: ['6fb0d.png', '7df4c.png', 'a9af2.png', 'e3c8f.png', 'a9255.png', '41f38.png'],
-    price: 5915,
-    originalPrice: 11830,
-    capacity: 4,
-    baseGuests: 2,
-    maxAdults: 4,
-    maxChildren: 2,
-    extraGuestFee: 1200,
-    size: '32 sqm',
-    bed: 'Two double beds',
-    view: 'Pine canopy',
-    description: 'A cozy timber-accented sanctuary with two double beds, crisp mountain air, and direct access to The Twist dining at the Forest Wing.',
-  },
-  'Family Suite': {
-    title: 'Family Suite',
-    wing: 'Forest Wing',
-    gallery: ['a9af2.png', '6fb0d.png', '7df4c.png', 'e3c8f.png', '41f38.png', 'bf640.png'],
-    price: 7735,
-    originalPrice: 15470,
-    capacity: 6,
-    baseGuests: 4,
-    maxAdults: 6,
-    maxChildren: 3,
-    extraGuestFee: 1500,
-    size: '54 sqm',
-    bed: 'Two queen beds, sofa bed',
-    view: 'Estate',
-    description: 'A spacious multi-bed layout with lounge seating, a kitchenette nook, and pet-friendly estate access for relaxed family getaways among the pines.',
-  },
+const fallbackRoom: RoomDetail = {
+  title: 'Superior Room',
+  wing: 'Garden Wing',
+  gallery: ['92517.png'],
+  price: 4732,
+  originalPrice: 9464,
+  capacity: 3,
+  baseGuests: 2,
+  maxAdults: 3,
+  maxChildren: 2,
+  extraGuestFee: 1200,
+  size: '38 sqm',
+  bed: 'Queen bed, sofa bed',
+  view: 'Garden',
+  description: 'A comfortable mountain room at John Hay Hotels.',
 };
 
-const fallbackRoom = roomDetails['Superior Room'];
-
-const amenities: { icon: LucideIcon; label: string }[] = [
-  { icon: Wifi, label: 'Free wi-fi' },
-  { icon: Wind, label: 'Hairdryer' },
-  { icon: Refrigerator, label: 'Minibar' },
-  { icon: Phone, label: 'Telephone' },
-];
-
-const features: { icon: LucideIcon; title: string; description: string }[] = [
-  {
-    icon: ShieldCheck,
-    title: 'Clean & safe stay',
-    description: 'A well-maintained, hygienic room prepared just for you.',
-  },
-  {
-    icon: Sparkles,
-    title: 'Thoughtful housekeeping',
-    description: 'Strict cleaning standards across both wings.',
-  },
-  {
-    icon: MapPin,
-    title: 'Camp John Hay estate',
-    description: 'Pine forests, gardens and trails right outside your door.',
-  },
-  {
-    icon: PawPrint,
-    title: 'Pets stay free',
-    description: 'Bring your pet along, there is no pet fee.',
-  },
-];
-
 const money = (value: number) => `₱${value.toLocaleString('en-PH')}`;
+
+
+const featureIcons: Record<string, LucideIcon> = roomFeatureIconMap;
+
+function toRoomDetail(room: { title: string; wing: 'garden' | 'forest'; gallery: string[]; priceValue: number; originalPriceValue: number; capacity: number; baseGuests: number; maxAdults: number; maxChildren: number; extraGuestFee: number; size: string; bed: string; view: string; detailDescription: string; file: string }): RoomDetail {
+  return {
+    title: room.title,
+    wing: room.wing === 'garden' ? 'Garden Wing' : 'Forest Wing',
+    gallery: room.gallery.length ? room.gallery : [room.file],
+    price: room.priceValue,
+    originalPrice: room.originalPriceValue || room.priceValue,
+    capacity: room.capacity,
+    baseGuests: room.baseGuests,
+    maxAdults: room.maxAdults,
+    maxChildren: room.maxChildren,
+    extraGuestFee: room.extraGuestFee,
+    size: room.size,
+    bed: room.bed,
+    view: room.view,
+    description: room.detailDescription,
+  };
+}
 
 type RoomReservation = {
   room: string;
@@ -170,8 +77,11 @@ type RoomDetailsProps = {
 };
 
 export default function RoomDetails({ roomTitle = '', onReserve, onAddRoom }: RoomDetailsProps) {
-  const room = roomDetails[roomTitle] ?? fallbackRoom;
-  const galleryImages = room.gallery.map(file => A + file);
+  const { content } = useContent();
+  const roomPage = content.roomPage;
+  const match = content.rooms.find(r => r.title === roomTitle) ?? content.rooms[0];
+  const room = match ? toRoomDetail(match) : fallbackRoom;
+  const galleryImages = room.gallery.map(assetUrl);
   const [selectedImage, setSelectedImage] = useState(0);
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
@@ -295,17 +205,17 @@ export default function RoomDetails({ roomTitle = '', onReserve, onAddRoom }: Ro
               <InfoItem icon={Users} title={`Up to ${room.capacity} guests`} />
               <InfoItem icon={MapPin} title={`${room.wing} (Formerly ${room.wing === 'Garden Wing' ? 'The Manor' : 'The Forest Lodge'})`} />
               <InfoItem icon={Wifi} title="Free WiFi" />
-              <InfoItem icon={Clock} title="Check-in from 2:00 PM" />
+              <InfoItem icon={Clock} title={`Check-in from ${content.site.checkIn}`} />
             </section>
 
             <section className="mb-10">
               <p className="mb-3 text-[10px] font-semibold tracking-[3px] text-[#a69b6c] uppercase">In your room</p>
               <h2 className="mb-6 text-2xl font-light tracking-wide uppercase">Amenities</h2>
               <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-                {amenities.map(item => {
-                  const Icon = item.icon;
+                {roomPage.amenities.map(item => {
+                  const Icon = roomAmenityIconMap[item.icon] ?? roomAmenityIconMap.wifi;
                   return (
-                    <div key={item.label} className="flex items-center gap-3 border-b border-[#e6e2da] py-3">
+                    <div key={item.id} className="flex items-center gap-3 border-b border-[#e6e2da] py-3">
                       <div className="bg-[#f5f6f3] p-2 text-[#36554d]"><Icon size={15} /></div>
                       <span className="text-xs text-[#5a5556]">{item.label}</span>
                     </div>
@@ -315,10 +225,10 @@ export default function RoomDetails({ roomTitle = '', onReserve, onAddRoom }: Ro
             </section>
 
             <section className="mb-12 grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">
-              {features.map(feature => {
-                const Icon = feature.icon;
+              {roomPage.features.map(feature => {
+                const Icon = featureIcons[feature.icon] ?? roomFeatureIconMap.shield;
                 return (
-                  <div key={feature.title} className="flex gap-3">
+                  <div key={feature.id} className="flex gap-3">
                     <Icon size={18} className="mt-1 shrink-0 text-[#9a916b]" />
                     <div>
                       <h3 className="mb-1 text-xs font-semibold">{feature.title}</h3>
@@ -336,7 +246,8 @@ export default function RoomDetails({ roomTitle = '', onReserve, onAddRoom }: Ro
                   <Clock size={17} className="shrink-0 text-[#8e947e]" />
                   <div>
                     <h3 className="mb-1 text-xs font-semibold">Check-in &amp; check-out</h3>
-                    <p className="text-[11px] leading-5 text-[#717976]">Check-in from 2:00 PM. Check-out by 12:00 NN.</p>
+                    <p className="text-[11px] leading-5 text-[#717976]">{roomPage.checkInNote}</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[#717976]">{roomPage.checkOutNote}</p>
                   </div>
                 </div>
                 <div className="flex gap-3">
