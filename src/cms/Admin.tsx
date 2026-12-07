@@ -43,6 +43,7 @@ import {
   bookingStatusLabel,
   bookingStayDates,
   confirmBookingPayment,
+  deleteBooking,
   subscribeAllBookings,
   type Booking,
 } from '../lib/bookings';
@@ -1553,6 +1554,20 @@ function PaymentsManager() {
     }
   };
 
+  const remove = async (booking: Booking) => {
+    const label = booking.reference || booking.guestName || 'this payment';
+    if (!window.confirm(`Delete payment record ${label}? This cannot be undone.`)) return;
+    setBusyId(booking.id);
+    setError('');
+    try {
+      await deleteBooking(booking.id);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not delete the payment record.');
+    } finally {
+      setBusyId('');
+    }
+  };
+
   return (
     <div className="space-y-5">
       <EditorCard title="Recent payments" description="Check the receipt date before confirming. This helps avoid accepting an old receipt reused for a new booking.">
@@ -1586,6 +1601,7 @@ function PaymentsManager() {
                   {booking.status !== 'paid' && booking.receiptUrl && (
                     <button type="button" disabled={busyId === booking.id} onClick={() => confirm(booking.id)} className={primaryButton}>{busyId === booking.id ? 'Confirming…' : 'Confirm payment'}</button>
                   )}
+                  <button type="button" disabled={busyId === booking.id} onClick={() => remove(booking)} aria-label={`Delete payment ${booking.reference}`} title="Delete payment" className="inline-flex size-9 items-center justify-center rounded-[3px] border border-[#e3cfc9] text-[#9a4f45] transition-colors hover:bg-[#fbf3f2] disabled:opacity-50"><Trash2 size={15} /></button>
                 </div>
               </div>
               <div className="grid gap-3 px-4 py-3 text-[12px] sm:grid-cols-2 lg:grid-cols-5">

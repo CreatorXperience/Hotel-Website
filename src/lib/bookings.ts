@@ -2,6 +2,7 @@ import { db, isFirebaseConfigured } from './firebase';
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -192,6 +193,11 @@ export async function confirmBookingPayment(bookingId: string): Promise<void> {
     status: 'paid' as BookingStatus,
     confirmedAt: serverTimestamp(),
   });
+}
+
+export async function deleteBooking(bookingId: string): Promise<void> {
+  const firestore = requireDb();
+  await deleteDoc(doc(firestore, 'bookings', bookingId));
 }
 
 export function subscribeAllBookings(next: (bookings: Booking[]) => void, error?: (message: string) => void): Unsubscribe {
