@@ -19,8 +19,8 @@ import {
   type PaymentOption,
 } from './lib/bookings';
 
-type Page = 'home' | 'dining' | 'garden' | 'forest' | 'events' | 'daytour' | 'facilities' | 'attractions' | 'gallery' | 'offers' | 'contact' | 'reservations' | 'roomdetails' | 'sitemap' | 'bookings' | 'admin';
-const pages: Page[] = ['home', 'dining', 'garden', 'forest', 'events', 'daytour', 'facilities', 'attractions', 'gallery', 'offers', 'contact', 'reservations', 'roomdetails', 'sitemap', 'bookings', 'admin'];
+type Page = 'home' | 'dining' | 'garden' | 'forest' | 'allrooms' | 'events' | 'daytour' | 'facilities' | 'attractions' | 'gallery' | 'offers' | 'contact' | 'reservations' | 'roomdetails' | 'sitemap' | 'bookings' | 'admin';
+const pages: Page[] = ['home', 'dining', 'garden', 'forest', 'allrooms', 'events', 'daytour', 'facilities', 'attractions', 'gallery', 'offers', 'contact', 'reservations', 'roomdetails', 'sitemap', 'bookings', 'admin'];
 const A = '/assets/';
 const green = 'bg-[#36554d] text-white';
 const container = 'mx-auto w-full max-w-[1152px] px-6';
@@ -458,19 +458,21 @@ function App() {
   const heroTitle = pageHero.title;
   const heroEyebrow = pageHero.eyebrow;
   const heroSubtitle = pageHero.subtitle;
-  const homeRoomCards: RoomCardRoom[] = content.rooms
-    .map((room, index) => ({
-      id: index + 1,
-      name: room.title,
-      guests: room.guests,
-      wing: room.wing === 'garden' ? 'Garden Wing' : 'Forest Wing',
-      image: assetUrl(room.file),
-      originalPrice: room.originalPrice,
-      price: room.price,
-      discount: room.discount,
-      description: room.text,
-      amenities: room.amenities.map(amenity => ({ name: amenity.name, icon: roomAmenityIconMap[amenity.icon] ?? Wifi })),
-    }));
+  const toRoomCard = (room: (typeof content.rooms)[number], index: number): RoomCardRoom => ({
+    id: index + 1,
+    name: room.title,
+    guests: room.guests,
+    wing: room.wing === 'garden' ? 'Garden Wing' : 'Forest Wing',
+    image: assetUrl(room.file),
+    originalPrice: room.originalPrice,
+    price: room.price,
+    discount: room.discount,
+    description: room.text,
+    amenities: room.amenities.map(amenity => ({ name: amenity.name, icon: roomAmenityIconMap[amenity.icon] ?? Wifi })),
+  });
+  const homeRoomCards: RoomCardRoom[] = content.rooms.map(toRoomCard);
+  const gardenRoomCards = content.rooms.filter(room => room.wing === 'garden').map(toRoomCard);
+  const forestRoomCards = content.rooms.filter(room => room.wing === 'forest').map(toRoomCard);
   const heroBookingBar = <BookingBar checkIn={checkIn} checkOut={checkOut} setCheckIn={setCheckIn} setCheckOut={setCheckOut} guests={guests} setGuests={setGuests} datesOpen={datesOpen} setDatesOpen={setDatesOpen} onBook={() => book()} today={today} page="home" variant="hero" />;
   const bookingBar = <div id="booking" className="relative mx-auto w-full min-w-0 max-w-[848px] text-left text-[#2f2b2c]">
     <div className={`grid w-full min-w-0 border border-[#d5d2cc] bg-white ${page === 'home' ? 'md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}`}>
@@ -524,7 +526,7 @@ function App() {
       {page === 'reservations' && <Reservations checkIn={checkIn} checkOut={checkOut} setCheckIn={setCheckIn} setCheckOut={setCheckOut} guests={guests} setGuests={setGuests} children={children} setChildren={setChildren} selectedRoom={selectedRoom} setSelectedRoom={setSelectedRoom} onConfirm={startBooking} />}
       {page === 'bookings' && <MyBookings />}
       {page === 'roomdetails' && <RoomDetails key={activeRoom} roomTitle={activeRoom} onReserve={({ room, checkIn, checkOut, adults, children }) => { setCheckIn(checkIn); setCheckOut(checkOut); setGuests(adults); setChildren(children); book(room); }} onAddRoom={() => { location.hash = 'home'; window.setTimeout(() => document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} />}
-      {page === 'sitemap' && <section className={`${container} py-12 md:py-20`}><Heading>Sitemap</Heading><nav aria-label="Sitemap" className="mt-8 grid gap-2 sm:grid-cols-2">{[...nav, { label: 'Book your stay', href: '#reservations' }].map(n => <a key={n.label} href={n.href} className="flex min-h-11 items-center text-[#36554d] underline">{n.label}</a>)}</nav></section>}
+      {page === 'sitemap' && <section className={`${container} py-12 md:py-20`}><Heading>Sitemap</Heading><nav aria-label="Sitemap" className="mt-8 grid gap-2 sm:grid-cols-2">{[...nav, { label: 'Rooms & suites', href: '#allrooms' }, { label: 'Book your stay', href: '#reservations' }].filter((n, i, arr) => arr.findIndex(x => x.href === n.href) === i).map(n => <a key={n.label} href={n.href} className="flex min-h-11 items-center text-[#36554d] underline">{n.label}</a>)}</nav></section>}
       {page === 'home' && <>
         <section id="welcome" className={`${container} grid items-center gap-6 py-12 md:grid-cols-2 md:gap-12 md:py-20`}>
           <Photo file={copy.welcome.image} alt="John Hay Hotels among the Baguio pine forests" className="h-[280px] w-full md:h-[420px]" />
@@ -538,7 +540,12 @@ function App() {
       </>}
       {(page === 'home' || page === 'dining') && <section className={`${container} py-12 md:py-20`}>
         <div className={`mb-6 space-y-2 md:mb-12 ${page === 'home' ? 'text-center' : ''}`}><Eyebrow>{page === 'home' ? copy.homeDining.eyebrow : copy.diningPage.eyebrow}</Eyebrow><Heading>{page === 'home' ? copy.homeDining.heading : copy.diningPage.heading}</Heading></div>
-        <div className="grid gap-6 md:grid-cols-3 md:gap-8">{content.dining.slice(0, page === 'home' ? 3 : 5).map((r, i) => <article key={r.id} className="overflow-hidden rounded-[2px] border border-[#d5d2cc] bg-white"><picture>{page === 'home' && i === 0 && <source media="(min-width: 768px)" srcSet={A + '9f01f.png'} />}<Photo file={r.file} alt={r.title} className="h-[224px] w-full" /></picture><div className="space-y-3 p-6"><div className="space-y-1"><Eyebrow>{r.wing}</Eyebrow><h3 className={`${medium} text-[20px] leading-7 tracking-[.1px] uppercase`}>{r.title}</h3></div><p className="text-[#5a5556]"><ResponsiveCopy desktop={r.text} mobile={r.mobile} /></p></div></article>)}</div>
+        <div className="grid gap-6 md:grid-cols-3 md:gap-8">{content.dining.slice(0, page === 'home' ? 3 : 5).map((r) => <article key={r.id} className="overflow-hidden rounded-[2px] border border-[#d5d2cc] bg-white"><Photo file={r.file} alt={r.title} className="h-[224px] w-full" /><div className="space-y-3 p-6"><div className="space-y-1"><Eyebrow>{r.wing}</Eyebrow><h3 className={`${medium} text-[20px] leading-7 tracking-[.1px] uppercase`}>{r.title}</h3></div><p className="text-[#5a5556]"><ResponsiveCopy desktop={r.text} mobile={r.mobile} /></p></div></article>)}</div>
+      </section>}
+      {page === 'allrooms' && <section className={`${container} space-y-12 py-12 md:space-y-16 md:py-20`}>
+        <div className="mx-auto max-w-[760px] space-y-4 text-center"><Eyebrow>{copy.roomsPage.eyebrow}</Eyebrow><Heading>{copy.roomsPage.heading}</Heading><p className="text-[#5a5556]">{copy.roomsPage.description}</p></div>
+        <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d5d2cc] pb-4"><div className="space-y-2"><Eyebrow>{content.wings.garden.eyebrow}</Eyebrow><h2 className="font-['Poppins:Light'] text-[28px] leading-[34px] tracking-[0.5px] text-[#2f2b2c] uppercase md:text-[40px] md:leading-[48px]">{copy.roomsPage.gardenLabel}</h2><p className="max-w-[720px] text-[#5a5556]">{content.wings.garden.shortDescription}</p></div><a href="#garden" className={`${button} border border-[#36554d] text-[#36554d]`}>View Garden Wing</a></div><RoomCardList rooms={gardenRoomCards} onViewRoom={(room) => openRoom(room.name)} /></div>
+        <div className="space-y-6"><div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#d5d2cc] pb-4"><div className="space-y-2"><Eyebrow>{content.wings.forest.eyebrow}</Eyebrow><h2 className="font-['Poppins:Light'] text-[28px] leading-[34px] tracking-[0.5px] text-[#2f2b2c] uppercase md:text-[40px] md:leading-[48px]">{copy.roomsPage.forestLabel}</h2><p className="max-w-[720px] text-[#5a5556]">{content.wings.forest.shortDescription}</p></div><a href="#forest" className={`${button} border border-[#36554d] text-[#36554d]`}>View Forest Wing</a></div><RoomCardList rooms={forestRoomCards} onViewRoom={(room) => openRoom(room.name)} /></div>
       </section>}
       {wing && <>
         <section className={`${container} space-y-5 py-12 text-center md:py-20`}><Eyebrow>{content.wings[wing].introEyebrow}</Eyebrow><Heading>{content.wings[wing].introTitle}</Heading><p className="mx-auto max-w-[740px] text-[#5a5556]"><ResponsiveCopy desktop={content.wings[wing].introBody} mobile={content.wings[wing].introBodyMobile} /></p></section>

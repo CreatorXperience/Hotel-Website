@@ -110,6 +110,7 @@ export type SiteCopy = {
     secondaryHref: string;
   };
   homeRooms: { eyebrow: string; heading: string };
+  roomsPage: { eyebrow: string; heading: string; description: string; gardenLabel: string; forestLabel: string };
   homeDining: { eyebrow: string; heading: string };
   diningPage: { eyebrow: string; heading: string };
   homeCta: { eyebrow: string; heading: string; primaryLabel: string; secondaryLabel: string; secondaryHref: string };
@@ -671,6 +672,13 @@ export const defaultContent: SiteContent = {
       secondaryHref: '#facilities',
     },
     homeRooms: { eyebrow: 'Stay with us', heading: 'Rooms & suites' },
+    roomsPage: {
+      eyebrow: 'Rooms & suites',
+      heading: 'Find your room among the pines',
+      description: 'From refined Garden Wing retreats to relaxed Forest Wing cabins, every room is designed for quiet comfort in Camp John Hay.',
+      gardenLabel: 'Garden Wing rooms',
+      forestLabel: 'Forest Wing rooms',
+    },
     homeDining: { eyebrow: 'Food & beverage', heading: 'Dine at John Hay' },
     diningPage: { eyebrow: 'Savor Baguio at both wings', heading: 'Culinary destinations' },
     homeCta: {

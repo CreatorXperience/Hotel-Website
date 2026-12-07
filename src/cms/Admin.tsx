@@ -524,7 +524,7 @@ function AdminPanel() {
             {section === 'paymentRecords' && <PaymentsManager />}
             {section === 'roomPage' && <RoomPageEditor roomPage={content.roomPage} setRoomPage={roomPage => update(draft => { draft.roomPage = roomPage; })} />}
             {section === 'dayTour' && <DayTourEditor dayTour={content.dayTour} setDayTour={dayTour => update(draft => { draft.dayTour = dayTour; })} />}
-            {section === 'copy' && <CopyEditor copy={content.copy} setCopy={setCopy} wings={content.wings} setWings={wings => update(draft => { draft.wings = wings; })} />}
+            {section === 'copy' && <CopyEditor copy={content.copy} setCopy={setCopy} wings={content.wings} setWings={wings => update(draft => { draft.wings = wings; })} dining={content.dining} setDining={dining => update(draft => { draft.dining = dining; })} />}
           </main>
         </div>
       </div>
@@ -1258,7 +1258,7 @@ function DayTourEditor({ dayTour, setDayTour }: { dayTour: SiteContent['dayTour'
   );
 }
 
-function CopyEditor({ copy, setCopy, wings, setWings }: { copy: SiteCopy; setCopy: <K extends keyof SiteCopy>(key: K, value: SiteCopy[K]) => void; wings: SiteContent['wings']; setWings: (wings: SiteContent['wings']) => void }) {
+function CopyEditor({ copy, setCopy, wings, setWings, dining, setDining }: { copy: SiteCopy; setCopy: <K extends keyof SiteCopy>(key: K, value: SiteCopy[K]) => void; wings: SiteContent['wings']; setWings: (wings: SiteContent['wings']) => void; dining: SiteContent['dining']; setDining: (dining: SiteContent['dining']) => void }) {
   const field = (label: string, value: string, onChange: (value: string) => void, rows?: number, hint?: string) => <Field label={label} hint={hint}><FieldControl value={value} onChange={onChange} rows={rows} /></Field>;
   const setWing = (key: 'garden' | 'forest', patch: Partial<SiteContent['wings']['garden']>) => {
     setWings({ ...wings, [key]: { ...wings[key], ...patch } });
@@ -1306,21 +1306,48 @@ function CopyEditor({ copy, setCopy, wings, setWings }: { copy: SiteCopy; setCop
 
       <EditorCard title="Section headings" description="The small headings and titles above photo lists.">
         <div className="grid gap-4 md:grid-cols-2">
-          {field('Rooms small heading', copy.homeRooms.eyebrow, value => setCopy('homeRooms', { ...copy.homeRooms, eyebrow: value }))}
-          {field('Rooms title', copy.homeRooms.heading, value => setCopy('homeRooms', { ...copy.homeRooms, heading: value }))}
+          {field('Rooms small heading (home)', copy.homeRooms.eyebrow, value => setCopy('homeRooms', { ...copy.homeRooms, eyebrow: value }))}
+          {field('Rooms title (home)', copy.homeRooms.heading, value => setCopy('homeRooms', { ...copy.homeRooms, heading: value }))}
           {field('Gallery small heading', copy.gallery.eyebrow, value => setCopy('gallery', { ...copy.gallery, eyebrow: value }))}
           {field('Gallery title', copy.gallery.heading, value => setCopy('gallery', { ...copy.gallery, heading: value }))}
         </div>
       </EditorCard>
 
-      <EditorCard title="Food & beverage section" description="The dining section shown on the home page, and the dining page heading.">
+      <EditorCard title="Rooms & suites page" description="The combined rooms page that shows both wings in separate sections.">
+        <div className="grid gap-4 md:grid-cols-2">
+          {field('Page small heading', copy.roomsPage.eyebrow, value => setCopy('roomsPage', { ...copy.roomsPage, eyebrow: value }))}
+          {field('Page title', copy.roomsPage.heading, value => setCopy('roomsPage', { ...copy.roomsPage, heading: value }))}
+          {field('Garden section label', copy.roomsPage.gardenLabel, value => setCopy('roomsPage', { ...copy.roomsPage, gardenLabel: value }))}
+          {field('Forest section label', copy.roomsPage.forestLabel, value => setCopy('roomsPage', { ...copy.roomsPage, forestLabel: value }))}
+          <Field label="Page description" className="md:col-span-2"><FieldControl value={copy.roomsPage.description} onChange={value => setCopy('roomsPage', { ...copy.roomsPage, description: value })} rows={3} /></Field>
+        </div>
+        <p className="mt-4 text-[11px] leading-5 text-[#8a8783]">Room photos, names, prices, and details are edited in the <strong>Rooms &amp; suites</strong> section.</p>
+      </EditorCard>
+
+      <EditorCard title="Food & beverage section" description="The dining section shown on the home page. Update the heading and the images/text for each card here.">
         <div className="grid gap-4 md:grid-cols-2">
           {field('Home page small heading', copy.homeDining.eyebrow, value => setCopy('homeDining', { ...copy.homeDining, eyebrow: value }), undefined, 'Example: Food & beverage')}
           {field('Home page title', copy.homeDining.heading, value => setCopy('homeDining', { ...copy.homeDining, heading: value }), undefined, 'Example: Dine at John Hay')}
           {field('Dining page small heading', copy.diningPage.eyebrow, value => setCopy('diningPage', { ...copy.diningPage, eyebrow: value }))}
           {field('Dining page title', copy.diningPage.heading, value => setCopy('diningPage', { ...copy.diningPage, heading: value }))}
         </div>
-        <p className="mt-4 text-[11px] leading-5 text-[#8a8783]">Dining cards (images, names, and descriptions) are edited in the <strong>Dining</strong> section.</p>
+        <div className="mt-5 space-y-4 border-t border-[#ece9e2] pt-5">
+          <p className={`${medium} text-[12px] text-[#2f2b2c]`}>Food &amp; beverage cards (images)</p>
+          {dining.map((item, index) => (
+            <ItemCard key={item.id} title={item.title || `Venue ${index + 1}`} onRemove={() => setDining(dining.filter((_, itemIndex) => itemIndex !== index))}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Photo"><ImageField value={item.file} onChange={value => { const next = [...dining]; next[index] = { ...next[index], file: value }; setDining(next); }} /></Field>
+                <div className="space-y-4">
+                  <Field label="Name"><FieldControl value={item.title} onChange={value => { const next = [...dining]; next[index] = { ...next[index], title: value }; setDining(next); }} /></Field>
+                  <Field label="Wing"><SelectControl value={item.wing} onChange={value => { const next = [...dining]; next[index] = { ...next[index], wing: value }; setDining(next); }} options={[{ label: 'Garden Wing', value: 'Garden Wing' }, { label: 'Forest Wing', value: 'Forest Wing' }]} /></Field>
+                </div>
+                <Field label="Description"><FieldControl value={item.text} onChange={value => { const next = [...dining]; next[index] = { ...next[index], text: value }; setDining(next); }} rows={3} /></Field>
+                <Field label="Shorter description for phones"><FieldControl value={item.mobile} onChange={value => { const next = [...dining]; next[index] = { ...next[index], mobile: value }; setDining(next); }} rows={3} /></Field>
+              </div>
+            </ItemCard>
+          ))}
+          <button type="button" onClick={() => setDining([...dining, { id: newId('dining'), title: 'New restaurant', file: '36051.png', wing: 'Garden Wing', text: '', mobile: '' }])} className={outlineButton}><Plus size={14} />Add a restaurant or bar</button>
+        </div>
       </EditorCard>
 
       <EditorCard title="Facilities and nearby places" description="The wording on the facilities and attractions pages.">
