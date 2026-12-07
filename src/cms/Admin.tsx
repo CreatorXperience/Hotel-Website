@@ -1308,13 +1308,19 @@ function CopyEditor({ copy, setCopy, wings, setWings }: { copy: SiteCopy; setCop
         <div className="grid gap-4 md:grid-cols-2">
           {field('Rooms small heading', copy.homeRooms.eyebrow, value => setCopy('homeRooms', { ...copy.homeRooms, eyebrow: value }))}
           {field('Rooms title', copy.homeRooms.heading, value => setCopy('homeRooms', { ...copy.homeRooms, heading: value }))}
-          {field('Dining small heading on home', copy.homeDining.eyebrow, value => setCopy('homeDining', { ...copy.homeDining, eyebrow: value }))}
-          {field('Dining title on home', copy.homeDining.heading, value => setCopy('homeDining', { ...copy.homeDining, heading: value }))}
-          {field('Dining page small heading', copy.diningPage.eyebrow, value => setCopy('diningPage', { ...copy.diningPage, eyebrow: value }))}
-          {field('Dining page title', copy.diningPage.heading, value => setCopy('diningPage', { ...copy.diningPage, heading: value }))}
           {field('Gallery small heading', copy.gallery.eyebrow, value => setCopy('gallery', { ...copy.gallery, eyebrow: value }))}
           {field('Gallery title', copy.gallery.heading, value => setCopy('gallery', { ...copy.gallery, heading: value }))}
         </div>
+      </EditorCard>
+
+      <EditorCard title="Food & beverage section" description="The dining section shown on the home page, and the dining page heading.">
+        <div className="grid gap-4 md:grid-cols-2">
+          {field('Home page small heading', copy.homeDining.eyebrow, value => setCopy('homeDining', { ...copy.homeDining, eyebrow: value }), undefined, 'Example: Food & beverage')}
+          {field('Home page title', copy.homeDining.heading, value => setCopy('homeDining', { ...copy.homeDining, heading: value }), undefined, 'Example: Dine at John Hay')}
+          {field('Dining page small heading', copy.diningPage.eyebrow, value => setCopy('diningPage', { ...copy.diningPage, eyebrow: value }))}
+          {field('Dining page title', copy.diningPage.heading, value => setCopy('diningPage', { ...copy.diningPage, heading: value }))}
+        </div>
+        <p className="mt-4 text-[11px] leading-5 text-[#8a8783]">Dining cards (images, names, and descriptions) are edited in the <strong>Dining</strong> section.</p>
       </EditorCard>
 
       <EditorCard title="Facilities and nearby places" description="The wording on the facilities and attractions pages.">
