@@ -498,12 +498,12 @@ function App() {
   const forestRoomCards = content.rooms.filter(room => room.wing === 'forest').map(toRoomCard);
   const heroBookingBar = <BookingBar checkIn={checkIn} checkOut={checkOut} setCheckIn={setCheckIn} setCheckOut={setCheckOut} guests={guests} setGuests={setGuests} datesOpen={datesOpen} setDatesOpen={setDatesOpen} onBook={() => book()} today={today} page="home" variant="hero" />;
   const bookingBar = <div id="booking" className="relative mx-auto w-full min-w-0 max-w-[848px] text-left text-[#2f2b2c]">
-    <div className={`grid w-full min-w-0 border border-[#d5d2cc] bg-white ${page === 'home' ? 'md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}`}>
+    <div className={`grid w-full min-w-0 border border-[#d5d2cc] bg-white ${(page === 'home' || page === 'allrooms') ? 'md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}`}>
       <button onClick={() => setDatesOpen(!datesOpen)} aria-expanded={datesOpen} className="min-h-[72px] px-4 py-3 text-left md:border-r md:border-[#d5d2cc]">
         <span className={`${medium} mb-1 block text-[11px] leading-[14px] tracking-[1px] text-[#5a5556]`}>CHECK-IN & CHECK-OUT*</span>
         <span className="flex items-center gap-2 text-[#717976]"><Icon>calendar_today</Icon>{checkIn && checkOut ? `${checkIn} — ${checkOut}` : 'Select dates'}</span>
       </button>
-      {page === 'home' && <div className="border-t border-[#d5d2cc] px-4 py-2 md:border-t-0 md:border-r"><p className={`${medium} text-[11px] tracking-[1px] text-[#5a5556]`}>GUESTS</p><div className="flex items-center justify-between"><button aria-label="Decrease guests" className="flex size-11 items-center justify-center" onClick={() => setGuests(Math.max(1, guests - 1))}><img src={A + '0d889.svg'} alt="" width="14" height="14" /></button><span>{guests} {guests === 1 ? 'guest' : 'guests'}</span><button aria-label="Increase guests" className="flex size-11 items-center justify-center" onClick={() => setGuests(Math.min(12, guests + 1))}><img src={A + 'db673.svg'} alt="" width="14" height="14" /></button></div></div>}
+      {(page === 'home' || page === 'allrooms') && <div className="border-t border-[#d5d2cc] px-4 py-2 md:border-t-0 md:border-r"><p className={`${medium} text-[11px] tracking-[1px] text-[#5a5556]`}>GUESTS</p><div className="flex items-center justify-between"><button aria-label="Decrease guests" className="flex size-11 items-center justify-center" onClick={() => setGuests(Math.max(1, guests - 1))}><img src={A + '0d889.svg'} alt="" width="14" height="14" /></button><span>{guests} {guests === 1 ? 'guest' : 'guests'}</span><button aria-label="Increase guests" className="flex size-11 items-center justify-center" onClick={() => setGuests(Math.min(12, guests + 1))}><img src={A + 'db673.svg'} alt="" width="14" height="14" /></button></div></div>}
       <button onClick={() => checkIn && checkOut ? book() : setDatesOpen(true)} className={`${button} ${green} min-h-[56px]`}>Check availability</button>
     </div>
     {datesOpen && <div className="absolute top-full z-30 mt-2 grid w-full gap-4 border border-[#d5d2cc] bg-white p-5 shadow-xl sm:grid-cols-2"><label>Check-in<input autoFocus type="date" min={today} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut <= e.target.value) setCheckOut(''); }} className="mt-2 min-h-11 w-full border border-[#d5d2cc] px-3" /></label><label>Check-out<input type="date" min={checkIn || today} value={checkOut} onChange={e => setCheckOut(e.target.value)} className="mt-2 min-h-11 w-full border border-[#d5d2cc] px-3" /></label><button disabled={!checkIn || !checkOut || checkOut <= checkIn} onClick={() => setDatesOpen(false)} className={`${button} ${green} disabled:opacity-50 sm:col-span-2`}>Apply dates</button></div>}
@@ -538,7 +538,7 @@ function App() {
         <h1 className="whitespace-pre-line font-['Poppins:Light'] text-[32px] leading-[38px] tracking-[.5px] uppercase md:text-[56px] md:leading-[64px]">{heroTitle}</h1>
         {heroSubtitle && <p className="max-w-[720px] text-[14px] leading-[22px] md:text-[16px] md:leading-6">{heroSubtitle}</p>}
       </div>}
-      {wing && <div className="relative px-6 pb-6 md:pb-8">{bookingBar}</div>}
+      {(wing || page === 'allrooms') && <div className="relative px-6 pb-6 md:pb-8">{bookingBar}</div>}
     </section>
     )}    <main>
       {page === 'daytour' && <DayTour />}
