@@ -23,6 +23,7 @@ export type Booking = {
   kind: BookingKind;
   status: BookingStatus;
   reference: string;
+  groupId?: string;
   guestName: string;
   guestEmail: string;
   guestPhone: string;
@@ -125,6 +126,8 @@ export async function submitBookingForConfirmation(input: {
   bank: BankOption;
   receiptUrl: string;
   holdMinutes?: number;
+  reference?: string;
+  groupId?: string;
 }): Promise<Booking> {
   const totalPhp = input.draft.phpTotal;
   const due = amountDuePhp(totalPhp, input.option);
@@ -132,7 +135,8 @@ export async function submitBookingForConfirmation(input: {
   const ref = await addDoc(collection(firestore, 'bookings'), {
     ...input.draft,
     status: 'awaiting_confirmation' as BookingStatus,
-    reference: makeReference(),
+    reference: input.reference ?? makeReference(),
+    groupId: input.groupId ?? null,
     paymentOption: input.option,
     amountDuePhp: due,
     balancePhp: Math.max(0, totalPhp - due),
@@ -148,6 +152,30 @@ export async function submitBookingForConfirmation(input: {
   });
   const saved = await getDoc(ref);
   return { id: ref.id, ...(saved.data() as Omit<Booking, 'id'>) };
+}
+
+export async function submitBookingsForConfirmation(input: {
+  drafts: BookingDraft[];
+  option: PaymentOption;
+  bank: BankOption;
+  receiptUrl: string;
+  holdMinutes?: number;
+}): Promise<Booking[]> {
+  const reference = makeReference();
+  const groupId = reference;
+  const out: Booking[] = [];
+  for (const draft of input.drafts) {
+    out.push(await submitBookingForConfirmation({
+      draft,
+      option: input.option,
+      bank: input.bank,
+      receiptUrl: input.receiptUrl,
+      holdMinutes: input.holdMinutes,
+      reference,
+      groupId,
+    }));
+  }
+  return out;
 }
 
 export async function getBooking(id: string): Promise<Booking | null> {

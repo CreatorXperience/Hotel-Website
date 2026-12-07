@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, CheckCircle2, Clock3, Copy, Landmark, Upload, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarDays, CheckCircle2, Clock3, Copy, Landmark, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { useContent } from './cms/content';
 import {
   amountDuePhp,
   bookingStayDates,
   php,
-  submitBookingForConfirmation,
+  submitBookingsForConfirmation,
   type BankOption,
   type Booking,
   type PaymentOption,
@@ -24,6 +24,19 @@ type CheckoutPanelProps = {
   children: number;
   setChildren: (value: number) => void;
   onClose: () => void;
+};
+
+type StayItem = {
+  id: string;
+  roomId: string;
+  roomTitle: string;
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  adults: number;
+  children: number;
+  nightly: number;
+  phpTotal: number;
 };
 
 const field = 'mt-1.5 min-h-11 w-full min-w-0 border border-[#d5d2cc] bg-white px-3 py-2 text-[14px] text-[#2f2b2c] outline-none placeholder:text-[#a39e97] focus:border-[#36554d] focus:ring-2 focus:ring-[#36554d]/15';
@@ -64,11 +77,13 @@ export default function CheckoutPanel({
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [booking, setBooking] = useState<Booking | null>(null);
+  const [items, setItems] = useState<StayItem[]>([]);
+  const [submitted, setSubmitted] = useState<Booking[] | null>(null);
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('full');
   const [bankId, setBankId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [copied, setCopied] = useState('');
+  const [stage, setStage] = useState<'details' | 'payment'>('details');
 
   const today = new Date().toLocaleDateString('en-CA');
   const room = content.rooms.find(item => item.title === selectedRoom) ?? content.rooms[0];
@@ -83,9 +98,11 @@ export default function CheckoutPanel({
   const fullEnabled = payments.fullPaymentEnabled !== false;
   const halfEnabled = payments.halfPaymentEnabled !== false;
   const activeOption: PaymentOption = paymentOption === 'half' && halfEnabled ? 'half' : 'full';
-  const duePhp = amountDuePhp(totalPhp, activeOption);
-  const balancePhp = Math.max(0, totalPhp - duePhp);
-  const countdown = useCountdown(booking?.expiresAt);
+  const allItems = items;
+  const grandTotal = allItems.reduce((sum, item) => sum + item.phpTotal, 0);
+  const duePhp = amountDuePhp(grandTotal, activeOption);
+  const balancePhp = Math.max(0, grandTotal - duePhp);
+  const countdown = useCountdown(submitted?.[0]?.expiresAt ?? (stage === 'payment' ? new Date(Date.now() + (payments.holdMinutes || 20) * 60_000).toISOString() : undefined));
 
   useEffect(() => {
     if (!fullEnabled && halfEnabled) setPaymentOption('half');
@@ -96,30 +113,14 @@ export default function CheckoutPanel({
     if (!bankId && banks[0]) setBankId(banks[0].id);
   }, [bankId, banks]);
 
-  // No booking is created until the receipt is submitted.
+  const canAdd = Boolean(room && datesValid);
 
-  const canContinue = Boolean(room && datesValid && guestName.trim() && guestEmail.trim() && guestPhone.trim());
-
-  const continueToPayment = () => {
+  const addBooking = () => {
     setError('');
     if (!room) return setError('Please choose a room.');
     if (!datesValid) return setError('Please choose a valid check-in and check-out date.');
-    if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) return setError('Please fill in your name, email address and phone number.');
-    if (!banks.length) return setError('No payment bank is available right now. Please contact the hotel.');
-    if (!fullEnabled && !halfEnabled) return setError('Payment options are currently unavailable. Please contact the hotel.');
-    const option = !fullEnabled && halfEnabled ? 'half' : 'full';
-    const bank = selectedBank ?? banks[0];
-    setPaymentOption(option);
-    setBankId(bank.id);
-    setBooking({
-      id: '',
-      kind: 'stay',
-      status: 'pending_payment',
-      reference: '',
-      guestName: guestName.trim(),
-      guestEmail: guestEmail.trim(),
-      guestPhone: guestPhone.trim(),
-      notes: notes.trim(),
+    setItems(current => [...current, {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       roomId: room.id,
       roomTitle: room.title,
       checkIn,
@@ -127,29 +128,45 @@ export default function CheckoutPanel({
       nights,
       adults: guests,
       children,
+      nightly,
       phpTotal: totalPhp,
-      paymentOption: option,
-      amountDuePhp: amountDuePhp(totalPhp, option),
-      balancePhp: Math.max(0, totalPhp - amountDuePhp(totalPhp, option)),
-      holdMinutes: payments.holdMinutes || 20,
-      expiresAt: new Date(Date.now() + (payments.holdMinutes || 20) * 60_000).toISOString(),
-      bankId: bank.id,
-      bankName: bank.name,
-      bankAccountName: bank.accountName,
-      bankAccountNumber: bank.accountNumber,
-    });
+    }]);
   };
 
-  const chooseOption = (option: PaymentOption) => {
+  const removeBooking = (id: string) => setItems(current => current.filter(item => item.id !== id));
+
+  const buildCurrentItem = (): StayItem | null => {
+    if (!room || !datesValid) return null;
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      roomId: room.id,
+      roomTitle: room.title,
+      checkIn,
+      checkOut,
+      nights,
+      adults: guests,
+      children,
+      nightly,
+      phpTotal: totalPhp,
+    };
+  };
+
+  const continueToPayment = () => {
+    setError('');
+    let nextItems = items;
+    if (!nextItems.length) {
+      const current = buildCurrentItem();
+      if (!current) return setError('Add at least one room booking before continuing.');
+      nextItems = [current];
+      setItems(nextItems);
+    }
+    if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) return setError('Please fill in your name, email address and phone number.');
+    if (!banks.length) return setError('No payment bank is available right now. Please contact the hotel.');
+    if (!fullEnabled && !halfEnabled) return setError('Payment options are currently unavailable. Please contact the hotel.');
+    const option = !fullEnabled && halfEnabled ? 'half' : 'full';
     setPaymentOption(option);
-    if (!booking) return;
-    setBooking({ ...booking, paymentOption: option, amountDuePhp: amountDuePhp(booking.phpTotal, option), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, option)) });
-  };
-
-  const chooseBank = (next: BankOption) => {
-    setBankId(next.id);
-    if (!booking) return;
-    setBooking({ ...booking, bankId: next.id, bankName: next.name, bankAccountName: next.accountName, bankAccountNumber: next.accountNumber });
+    if (!bankId && (selectedBank ?? banks[0])) setBankId((selectedBank ?? banks[0]).id);
+    setStage('payment');
   };
 
   const copyValue = async (value: string, key: string) => {
@@ -162,37 +179,36 @@ export default function CheckoutPanel({
     }
   };
 
-  const uploadReceiptNow = async () => {
-    if (!booking) return;
+  const submitReceipt = async () => {
     if (!receiptFile) return setError('Please choose your receipt image first.');
-    if (!room) return setError('Please choose a room.');
     if (!selectedBank) return setError('Please select a bank.');
+    if (!items.length) return setError('Add at least one room booking before submitting.');
     setBusy(true);
     setError('');
     try {
       const url = await storeImage(receiptFile);
-      const created = await submitBookingForConfirmation({
-        draft: {
-          kind: 'stay',
-          roomId: room.id,
-          roomTitle: room.title,
-          checkIn,
-          checkOut,
-          nights,
-          adults: guests,
-          children,
+      const created = await submitBookingsForConfirmation({
+        drafts: items.map(item => ({
+          kind: 'stay' as const,
+          roomId: item.roomId,
+          roomTitle: item.roomTitle,
+          checkIn: item.checkIn,
+          checkOut: item.checkOut,
+          nights: item.nights,
+          adults: item.adults,
+          children: item.children,
           guestName: guestName.trim(),
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
           notes: notes.trim(),
-          phpTotal: totalPhp,
-        },
+          phpTotal: item.phpTotal,
+        })),
         option: activeOption,
         bank: selectedBank,
         receiptUrl: url,
         holdMinutes: payments.holdMinutes || 20,
       });
-      setBooking(created);
+      setSubmitted(created);
       setReceiptFile(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not upload the receipt. Please try again.');
@@ -201,52 +217,91 @@ export default function CheckoutPanel({
     }
   };
 
-  if (booking) {
-    const bank = selectedBank ?? { id: booking.bankId || '', name: booking.bankName || 'Bank', accountName: booking.bankAccountName || '', accountNumber: booking.bankAccountNumber || '' };
-    const due = booking.amountDuePhp || amountDuePhp(booking.phpTotal, booking.paymentOption);
+  if (submitted && submitted.length) {
+    const ref = submitted[0].reference;
+    return (
+      <div className="space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <p className="font-['Poppins:Medium'] text-[10px] tracking-[1.3px] text-[#7a6332] uppercase">Booking received</p>
+            <h2 id="booking-title" className="text-[24px] leading-8">Receipt submitted</h2>
+            <p className="text-[13px] leading-5 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{ref}</span></p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close booking" className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-[#5a5556] hover:bg-[#f4f3ee]">×</button>
+        </div>
+        <div className="flex items-start gap-3 border border-[#c9dccf] bg-[#eef5ef] p-4 text-[#2f5b3f]">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+          <div className="text-[12px] leading-5">
+            <p className="font-['Poppins:Medium']">{submitted.length} {submitted.length === 1 ? 'booking was' : 'bookings were'} saved</p>
+            <p>Our team will confirm your payment after checking the transfer. Keep your reference number.</p>
+          </div>
+        </div>
+        <div className="space-y-3">
+          {submitted.map(item => (
+            <div key={item.id} className="border border-[#d5d2cc] bg-white p-4 text-[12px]">
+              <div className="flex items-center justify-between gap-3"><span className="font-['Poppins:Medium'] text-[#2f2b2c]">{item.roomTitle}</span><span>{php(item.phpTotal)}</span></div>
+              <p className="mt-1 text-[#717976]">{bookingStayDates(item)} · {item.adults ?? 0} adults{item.children ? `, ${item.children} children` : ''}</p>
+            </div>
+          ))}
+        </div>
+        <div className="border border-[#d5d2cc] bg-[#f6f6f4] p-4 text-[12px] space-y-2">
+          <div className="flex items-center justify-between gap-3"><span>Total</span><span>{php(grandTotal)}</span></div>
+          <div className="flex items-center justify-between gap-3 font-['Poppins:Medium']"><span>Amount paid now</span><span className="text-[#36554d]">{php(duePhp)}</span></div>
+          {balancePhp > 0 && <div className="flex items-center justify-between gap-3"><span>Balance at hotel</span><span>{php(balancePhp)}</span></div>}
+        </div>
+      </div>
+    );
+  }
+
+  if (stage === 'payment') {
+    const bank = selectedBank ?? { id: '', name: 'Bank', accountName: '', accountNumber: '', instructions: '' };
     return (
       <div className="space-y-5">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="font-['Poppins:Medium'] text-[10px] tracking-[1.3px] text-[#7a6332] uppercase">Payment instructions</p>
             <h2 id="booking-title" className="text-[24px] leading-8">Complete your payment</h2>
-            {booking.reference ? <p className="text-[13px] leading-5 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{booking.reference}</span></p> : <p className="text-[13px] leading-5 text-[#5a5556]">Your booking is saved only after you submit your receipt.</p>}
+            <p className="text-[13px] leading-5 text-[#5a5556]">Your bookings are saved only after you submit your receipt.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close booking" className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-[#5a5556] hover:bg-[#f4f3ee]">×</button>
         </div>
 
-        <div className="grid gap-3 border border-[#d5d2cc] bg-[#f6f6f4] p-3 sm:grid-cols-2">
-          <p className="flex items-center gap-2 text-[11px] text-[#5a5556]"><CalendarDays size={14} className="text-[#7a6332]" />{bookingStayDates(booking)}</p>
-          <p className="flex items-center gap-2 text-[11px] text-[#5a5556]"><Users size={14} className="text-[#7a6332]" />{booking.adults ?? guests} adults{(booking.children ?? children) ? `, ${booking.children ?? children} children` : ''}</p>
+        <div className="space-y-3">
+          {allItems.map(item => (
+            <div key={item.id} className="border border-[#d5d2cc] bg-[#f6f6f4] p-3 text-[12px]">
+              <div className="flex items-center justify-between gap-3"><span className="font-['Poppins:Medium'] text-[#2f2b2c]">{item.roomTitle}</span><span>{php(item.phpTotal)}</span></div>
+              <p className="mt-1 flex items-center gap-2 text-[#5a5556]"><CalendarDays size={13} className="text-[#7a6332]" />{new Date(item.checkIn + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(item.checkOut + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+              <p className="mt-1 flex items-center gap-2 text-[#5a5556]"><Users size={13} className="text-[#7a6332]" />{item.adults} adults{item.children ? `, ${item.children} children` : ''} · {item.nights} {item.nights === 1 ? 'night' : 'nights'}</p>
+            </div>
+          ))}
         </div>
 
         <div className="space-y-2 border border-[#d5d2cc] bg-white p-4 text-[12px]">
-          <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Room</span><span className="text-right font-['Poppins:Medium']">{booking.roomTitle || room?.title}</span></div>
-          <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Total stay</span><span>{php(booking.phpTotal)}</span></div>
-          <div className="flex items-center justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>Amount to pay now</span><span className="text-[18px] text-[#36554d]">{php(due)}</span></div>
-          {booking.balancePhp > 0 && <div className="flex items-center justify-between gap-3 text-[#5a5556]"><span>Balance to pay at the hotel</span><span>{php(booking.balancePhp)}</span></div>}
+          <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Bookings</span><span>{allItems.length}</span></div>
+          <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Total</span><span>{php(grandTotal)}</span></div>
+          <div className="flex items-center justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>Amount to pay now</span><span className="text-[18px] text-[#36554d]">{php(duePhp)}</span></div>
+          {balancePhp > 0 && <div className="flex items-center justify-between gap-3 text-[#5a5556]"><span>Balance to pay at the hotel</span><span>{php(balancePhp)}</span></div>}
         </div>
 
         <div className="space-y-3">
           {(fullEnabled || halfEnabled) && <p className={label}>Payment option</p>}
           {(fullEnabled || halfEnabled) && <div className={`grid gap-2 ${fullEnabled && halfEnabled ? 'sm:grid-cols-2' : ''}`}>
-            {fullEnabled && <button type="button" disabled={busy} onClick={() => chooseOption('full')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'full' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
+            {fullEnabled && <button type="button" disabled={busy} onClick={() => setPaymentOption('full')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'full' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
               <span className="block text-[13px] font-['Poppins:Medium']">Full payment</span>
-              <span className="block text-[11px] text-[#717976]">{php(booking.phpTotal)}</span>
+              <span className="block text-[11px] text-[#717976]">{php(grandTotal)}</span>
             </button>}
-            {halfEnabled && <button type="button" disabled={busy} onClick={() => chooseOption('half')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'half' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
+            {halfEnabled && <button type="button" disabled={busy} onClick={() => setPaymentOption('half')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'half' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
               <span className="block text-[13px] font-['Poppins:Medium']">Half payment</span>
-              <span className="block text-[11px] text-[#717976]">{php(amountDuePhp(booking.phpTotal, 'half'))} now</span>
+              <span className="block text-[11px] text-[#717976]">{php(amountDuePhp(grandTotal, 'half'))} now</span>
             </button>}
           </div>}
-          {!fullEnabled && !halfEnabled && <p className="text-[11px] text-[#9a3d33]">Payment options are unavailable. Please contact the hotel.</p>}
         </div>
 
         <div className="space-y-3">
           <p className={label}>Choose bank</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {banks.map(option => (
-              <button key={option.id} type="button" disabled={busy} onClick={() => chooseBank(option)} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left ${bank?.id === option.id ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'}`}>
+              <button key={option.id} type="button" disabled={busy} onClick={() => setBankId(option.id)} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left ${bank.id === option.id ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'}`}>
                 <span className="block text-[13px] font-['Poppins:Medium']">{option.name}</span>
                 <span className="block text-[11px] text-[#717976]">{option.accountNumber || 'Account details set in CMS'}</span>
               </button>
@@ -260,7 +315,7 @@ export default function CheckoutPanel({
             <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Bank</span><span className="font-['Poppins:Medium']">{bank.name}</span></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Account name</span><span className="text-right">{bank.accountName || '—'}</span></div>
             <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Account number</span><div className="flex items-center gap-2"><span className="font-['Poppins:Medium']">{bank.accountNumber || '—'}</span>{bank.accountNumber && <button type="button" onClick={() => copyValue(bank.accountNumber, 'acct')} className="inline-flex items-center gap-1 text-[10px] text-[#36554d] underline"><Copy size={12} />{copied === 'acct' ? 'Copied' : 'Copy'}</button>}</div></div>
-            <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Amount</span><span className="font-['Poppins:Medium'] text-[#36554d]">{php(due)}</span></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Amount</span><span className="font-['Poppins:Medium'] text-[#36554d]">{php(duePhp)}</span></div>
             {bank.instructions && <p className="border-t border-[#e5e1da] pt-2 text-[11px] leading-5 text-[#717976]">{bank.instructions}</p>}
           </div>
         </div>
@@ -277,20 +332,11 @@ export default function CheckoutPanel({
           <p className={label}>Upload transaction receipt</p>
           <input type="file" accept="image/*" onChange={event => setReceiptFile(event.target.files?.[0] ?? null)} className="block w-full text-[12px] text-[#5a5556] file:mr-3 file:rounded-[3px] file:border-0 file:bg-[#eef4f1] file:px-3 file:py-2 file:text-[11px] file:font-['Poppins:Medium'] file:text-[#36554d]" />
           {receiptFile && <p className="text-[11px] text-[#717976]">Selected: {receiptFile.name}</p>}
-          <button type="button" onClick={uploadReceiptNow} disabled={busy || !receiptFile || booking.status === 'awaiting_confirmation'} className={primary}><Upload size={15} />{busy ? 'Submitting…' : booking.status === 'awaiting_confirmation' ? 'Receipt submitted' : 'Submit receipt'}</button>
-          {booking.status === 'awaiting_confirmation' && (
-            <div className="flex items-start gap-3 border border-[#c9dccf] bg-[#eef5ef] p-3 text-[#2f5b3f]">
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
-              <div className="text-[12px] leading-5">
-                <p className="font-['Poppins:Medium']">Receipt received</p>
-                <p>Your booking was saved and our team will confirm your payment. Keep your reference number: <span className="font-['Poppins:Medium']">{booking.reference}</span></p>
-                {booking.receiptUrl && <a href={booking.receiptUrl} target="_blank" rel="noreferrer" className="underline">View uploaded receipt</a>}
-              </div>
-            </div>
-          )}
+          <button type="button" onClick={submitReceipt} disabled={busy || !receiptFile} className={primary}><Upload size={15} />{busy ? 'Submitting…' : 'Submit receipt'}</button>
         </div>
 
         {error && <p role="alert" className="border border-[#e5cec9] bg-[#fbf3f2] px-3 py-2.5 text-[12px] leading-4 text-[#9a3d33]">{error}</p>}
+        <button type="button" onClick={() => setStage('details')} className={secondary + ' w-full'}>Back to booking details</button>
         <p className="text-[10px] leading-4 text-[#8a8783]">{payments.paymentNote}</p>
       </div>
     );
@@ -302,6 +348,7 @@ export default function CheckoutPanel({
         <div className="space-y-1">
           <p className="font-['Poppins:Medium'] text-[10px] tracking-[1.3px] text-[#7a6332] uppercase">Booking details</p>
           <h2 id="booking-title" className="text-[24px] leading-8">Reserve your stay</h2>
+          <p className="text-[12px] leading-5 text-[#5a5556]">You can add more than one room booking before paying.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close booking" className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-[#5a5556] hover:bg-[#f4f3ee]">×</button>
       </div>
@@ -316,6 +363,40 @@ export default function CheckoutPanel({
           <label className="block"><span className={label}>Adults (12+)</span><input type="number" min={1} max={20} value={guests} onChange={event => setGuests(Math.max(1, Math.min(20, Number(event.target.value) || 1)))} className={field} /></label>
           <label className="block"><span className={label}>Children (2–11)</span><input type="number" min={0} max={20} value={children} onChange={event => setChildren(Math.max(0, Math.min(20, Number(event.target.value) || 0)))} className={field} /></label>
         </div>
+        <div className="space-y-2 border border-[#d5d2cc] bg-white p-4 text-[12px]">
+          <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">{nights || 0} nights × {php(nightly)}</span><span>{php(totalPhp)}</span></div>
+          {extraGuests > 0 && <p className="text-[10px] leading-4 text-[#8a8783]">Includes {extraGuests} extra {extraGuests === 1 ? 'guest' : 'guests'} at {php(room?.extraGuestFee ?? 0)} per night.</p>}
+          <div className="flex items-center justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>This room total</span><span>{php(totalPhp)}</span></div>
+        </div>
+        <button type="button" onClick={addBooking} disabled={!canAdd} className={secondary + ' w-full'}><Plus size={14} />{allItems.length ? 'Add another room booking' : 'Add room booking'}</button>
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className={label}>Room bookings</p>
+          <p className="text-[11px] text-[#717976]">{allItems.length} {allItems.length === 1 ? 'booking' : 'bookings'}</p>
+        </div>
+        {allItems.length === 0 ? <p className="border border-dashed border-[#d8d4cc] bg-[#fbfaf7] px-4 py-5 text-[12px] text-[#8a8783]">No room bookings added yet. Choose a room and dates, then add it.</p> : (
+          <div className="space-y-3">
+            {allItems.map(item => (
+              <div key={item.id} className="border border-[#d5d2cc] bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-['Poppins:Medium'] text-[13px] text-[#2f2b2c]">{item.roomTitle}</p>
+                    <p className="mt-1 text-[11px] text-[#717976]">{new Date(item.checkIn + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(item.checkOut + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                    <p className="mt-1 text-[11px] text-[#717976]">{item.adults} adults{item.children ? `, ${item.children} children` : ''} · {item.nights} {item.nights === 1 ? 'night' : 'nights'}</p>
+                  </div>
+                  <button type="button" onClick={() => removeBooking(item.id)} aria-label={`Remove ${item.roomTitle}`} className="inline-flex size-9 items-center justify-center rounded-[3px] border border-[#e3cfc9] text-[#9a4f45] hover:bg-[#fbf3f2]"><Trash2 size={14} /></button>
+                </div>
+                <p className="mt-3 text-[12px] font-['Poppins:Medium'] text-[#36554d]">{php(item.phpTotal)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4 border-t border-[#ece9e2] pt-4">
+        <p className={label}>Guest details (for all bookings)</p>
         <label className="block"><span className={label}>Full name</span><input value={guestName} onChange={event => setGuestName(event.target.value)} autoComplete="name" placeholder="Maria Santos" className={field} /></label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block"><span className={label}>Email</span><input type="email" value={guestEmail} onChange={event => setGuestEmail(event.target.value)} autoComplete="email" className={field} /></label>
@@ -325,14 +406,13 @@ export default function CheckoutPanel({
       </div>
 
       <div className="space-y-2 border border-[#d5d2cc] bg-white p-4 text-[12px]">
-        <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">{nights || 0} nights × {php(nightly)}</span><span>{php(totalPhp)}</span></div>
-        {extraGuests > 0 && <p className="text-[10px] leading-4 text-[#8a8783]">Includes {extraGuests} extra {extraGuests === 1 ? 'guest' : 'guests'} at {php(room?.extraGuestFee ?? 0)} per night.</p>}
-        <div className="flex items-center justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>Stay total</span><span>{php(totalPhp)}</span></div>
+        <div className="flex items-center justify-between gap-3"><span className="text-[#717976]">Total for {allItems.length} {allItems.length === 1 ? 'booking' : 'bookings'}</span><span>{php(grandTotal)}</span></div>
+        <div className="flex items-center justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>Grand total</span><span>{php(grandTotal)}</span></div>
       </div>
 
       {error && <p role="alert" className="border border-[#e5cec9] bg-[#fbf3f2] px-3 py-2.5 text-[12px] leading-4 text-[#9a3d33]">{error}</p>}
-      <button type="button" onClick={continueToPayment} disabled={busy || !canContinue} className={primary}>{busy ? 'Preparing payment…' : 'Continue to payment'}</button>
-      <p className="text-center text-[10px] leading-4 text-[#8a8783]">Next step: choose full or half payment, see bank details, and upload your receipt.</p>
+      <button type="button" onClick={continueToPayment} disabled={!allItems.length && !canAdd} className={primary}>Continue to payment{allItems.length > 0 ? ` (${allItems.length} ${allItems.length === 1 ? 'booking' : 'bookings'})` : ''}</button>
+      <p className="text-center text-[10px] leading-4 text-[#8a8783]">You can add more room bookings before paying. One receipt confirms them all.</p>
     </div>
   );
 }

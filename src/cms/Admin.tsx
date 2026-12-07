@@ -1473,7 +1473,7 @@ function BookingsManager() {
 
   return (
     <div className="space-y-5">
-      <EditorCard title="Bookings at a glance" description="Guests choose a bank, pay within the countdown, and upload a receipt. Confirm payments after checking the receipt.">
+      <EditorCard title="Bookings at a glance" description="Guests choose a bank, pay within the countdown, and upload a receipt. Confirm payments after checking the receipt. Bookings with the same reference were paid together in one submission.">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-[4px] border border-[#e5e1da] bg-[#fbfaf7] p-4"><p className="text-[10px] tracking-[0.8px] text-[#8a8783] uppercase">Confirmed bookings</p><p className="mt-1 text-[24px] leading-8">{paid.length}</p></div>
           <div className="rounded-[4px] border border-[#e5e1da] bg-[#fbfaf7] p-4"><p className="text-[10px] tracking-[0.8px] text-[#8a8783] uppercase">Needs attention</p><p className="mt-1 text-[24px] leading-8">{pending.length}</p></div>
