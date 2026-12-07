@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Users, ArrowRight, ChevronDown, Wifi, type LucideIcon } from 'lucide-react';
+import { Users, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Wifi, type LucideIcon } from 'lucide-react';
 import RoomDetails from './RoomDetails';
 import OfferModal from './OfferModal';
 import Admin from './cms/Admin';
@@ -297,7 +297,13 @@ function RoomCard({ room, onViewRoom }: { room: RoomCardRoom; onViewRoom: (room:
   const displayedAmenities = showAllAmenities ? amenities : amenities.slice(0, 3);
   const remainingAmenities = amenities.length - 3;
   return (
-    <article className="min-w-0 group w-full max-w-[340px] mx-auto">
+    <article
+      className="group mx-auto w-full min-w-0 max-w-[340px] cursor-pointer"
+      role="link"
+      tabIndex={0}
+      onClick={() => onViewRoom(room)}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onViewRoom(room); } }}
+    >
       {/* Image Card */}
       <div className="relative h-[300px] md:h-[340px] lg:h-[380px] overflow-hidden bg-stone-200">
         <img src={room.image} alt={room.name} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -324,7 +330,7 @@ function RoomCard({ room, onViewRoom }: { room: RoomCardRoom; onViewRoom: (room:
               <span className="text-white/80">/ night</span>
             </div>
           )}
-          <button type="button" onClick={() => onViewRoom(room)} className="flex items-center gap-4 border border-white/60 px-6 py-3 text-[11px] tracking-[3px] font-medium hover:bg-white hover:text-[#303b34] transition-all duration-300">
+          <button type="button" onClick={(e) => { e.stopPropagation(); onViewRoom(room); }} className="flex items-center gap-4 border border-white/60 px-6 py-3 text-[11px] tracking-[3px] font-medium hover:bg-white hover:text-[#303b34] transition-all duration-300">
             VIEW ROOM
             <ArrowRight size={17} />
           </button>
@@ -349,7 +355,7 @@ function RoomCard({ room, onViewRoom }: { room: RoomCardRoom; onViewRoom: (room:
         </div>
       )}
       {remainingAmenities > 0 && (
-        <button type="button" onClick={() => setShowAllAmenities(!showAllAmenities)} className="flex items-center gap-2 mt-2 border border-gray-200 px-4 py-2 text-xs text-gray-600 hover:bg-gray-50 transition">
+        <button type="button" onClick={(e) => { e.stopPropagation(); setShowAllAmenities(!showAllAmenities); }} className="flex items-center gap-2 mt-2 border border-gray-200 px-4 py-2 text-xs text-gray-600 hover:bg-gray-50 transition">
           {showAllAmenities ? 'Show less' : `+${remainingAmenities} more`}
           <ChevronDown size={13} className={`transition-transform ${showAllAmenities ? 'rotate-180' : ''}`} />
         </button>
@@ -365,14 +371,31 @@ type RoomCardListProps = {
 };
 
 function RoomCardList({ id, rooms: roomList = [], onViewRoom }: RoomCardListProps) {
+  const scroller = useRef<HTMLDivElement>(null);
   const handleViewRoom = (room: RoomCardRoom) => {
     if (onViewRoom) onViewRoom(room);
   };
+  const scrollByCard = (direction: 1 | -1) => {
+    const el = scroller.current;
+    if (!el) return;
+    const card = el.querySelector<HTMLElement>('[data-room-card]');
+    const gap = 24;
+    const amount = (card?.offsetWidth ?? Math.round(el.clientWidth * 0.8)) + gap;
+    el.scrollBy({ left: direction * amount, behavior: 'smooth' });
+  };
   return <section id={id} className="w-full bg-white py-8">
     <div className="mx-auto max-w-[1120px] px-5 md:px-8 lg:px-10">
-      <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:-mx-8 md:gap-6 md:px-8 lg:-mx-10 lg:px-10">
+      <div className="mb-4 flex items-center justify-end gap-2">
+        <button type="button" aria-label="Scroll rooms left" onClick={() => scrollByCard(-1)} className="flex size-11 items-center justify-center rounded-full border border-[#d5d2cc] bg-white text-[#36554d] transition hover:bg-[#f6f6f4]">
+          <ChevronLeft size={18} />
+        </button>
+        <button type="button" aria-label="Scroll rooms right" onClick={() => scrollByCard(1)} className="flex size-11 items-center justify-center rounded-full border border-[#d5d2cc] bg-white text-[#36554d] transition hover:bg-[#f6f6f4]">
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      <div ref={scroller} className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:-mx-8 md:gap-6 md:px-8 lg:-mx-10 lg:px-10">
         {roomList.map((room) => (
-          <div key={room.id} className="w-[86%] shrink-0 snap-start sm:w-[72%] md:w-[46%] lg:w-[calc(33.333%-16px)]">
+          <div key={room.id} data-room-card className="w-[86%] shrink-0 snap-start sm:w-[72%] md:w-[46%] lg:w-[calc(33.333%-16px)]">
             <RoomCard room={room} onViewRoom={handleViewRoom} />
           </div>
         ))}

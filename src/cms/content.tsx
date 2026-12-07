@@ -324,6 +324,12 @@ export const defaultContent: SiteContent = {
       title: 'OFFERS & PACKAGES',
       subtitle: 'Book directly with us for the best available rate and thoughtful extras.',
     },
+    allrooms: {
+      image: '36051.png',
+      eyebrow: 'Rooms & suites',
+      title: 'ROOM AND SUITES',
+      subtitle: 'Choose from the Garden Wing and Forest Wing, each with its own character and the same quiet comfort among the pines.',
+    },
   },
   wings: {
     garden: {

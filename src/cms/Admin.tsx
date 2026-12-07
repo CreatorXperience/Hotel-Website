@@ -158,6 +158,7 @@ const sectionGroups: SectionGroup[] = [
 const allSections = sectionGroups.flatMap(group => group.items);
 
 const pageHeroLabels: Record<string, string> = {
+  allrooms: 'Room and suites page',
   dining: 'Dining page',
   events: 'Meetings & events page',
   contact: 'Contact page',
