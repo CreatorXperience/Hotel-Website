@@ -10,12 +10,9 @@ import { storeImage } from './lib/images';
 import { roomAmenityIconMap } from './cms/iconData';
 import {
   amountDuePhp,
-  createBooking,
-  selectBookingPayment,
-  submitBookingReceipt,
+  submitBookingForConfirmation,
   type BankOption,
   type Booking,
-  type BookingDraft,
   type PaymentOption,
 } from './lib/bookings';
 
@@ -707,58 +704,79 @@ function DayTour() {
   }, [fullEnabled, halfEnabled]);
   useEffect(() => { if (!bankId && banks[0]) setBankId(banks[0].id); }, [bankId, banks]);
 
-  const startPayment = async () => {
+  const startPayment = () => {
     setPayError('');
     if (!details.date) return setPayError('Please choose a tour date.');
     if (!details.name.trim() || !details.email.trim() || !details.phone.trim()) return setPayError('Please add your name, email address and phone number.');
     if (!banks.length) return setPayError('No payment bank is available right now. Please contact the hotel.');
     if (!fullEnabled && !halfEnabled) return setPayError('Payment options are currently unavailable. Please contact the hotel.');
-    setPaying(true);
-    try {
-      const created = await createBooking({
-        kind: 'daytour',
-        tourDate: details.date,
-        tourAdults: adults,
-        tourKids: kids,
-        guestName: details.name.trim(),
-        guestEmail: details.email.trim(),
-        guestPhone: details.phone.trim(),
-        notes: details.notes.trim(),
-        phpTotal: total,
-      }, payments.holdMinutes || 20);
-      const option = !fullEnabled && halfEnabled ? 'half' : 'full';
-      await selectBookingPayment(created.id, option, selectedBank ?? banks[0], total);
-      setPaymentOption(option);
-      setBooking({ ...created, paymentOption: option, amountDuePhp: amountDuePhp(total, option), balancePhp: Math.max(0, total - amountDuePhp(total, option)), bankId: (selectedBank ?? banks[0]).id, bankName: (selectedBank ?? banks[0]).name, bankAccountName: (selectedBank ?? banks[0]).accountName, bankAccountNumber: (selectedBank ?? banks[0]).accountNumber });
-      setReview(false);
-    } catch (caught) {
-      setPayError(caught instanceof Error ? caught.message : 'We could not start the booking. Please try again.');
-    } finally {
-      setPaying(false);
-    }
+    const option = !fullEnabled && halfEnabled ? 'half' : 'full';
+    const bank = selectedBank ?? banks[0];
+    setPaymentOption(option);
+    setBankId(bank.id);
+    setBooking({
+      id: '',
+      kind: 'daytour',
+      status: 'pending_payment',
+      reference: '',
+      guestName: details.name.trim(),
+      guestEmail: details.email.trim(),
+      guestPhone: details.phone.trim(),
+      notes: details.notes.trim(),
+      tourDate: details.date,
+      tourAdults: adults,
+      tourKids: kids,
+      phpTotal: total,
+      paymentOption: option,
+      amountDuePhp: amountDuePhp(total, option),
+      balancePhp: Math.max(0, total - amountDuePhp(total, option)),
+      holdMinutes: payments.holdMinutes || 20,
+      expiresAt: new Date(Date.now() + (payments.holdMinutes || 20) * 60_000).toISOString(),
+      bankId: bank.id,
+      bankName: bank.name,
+      bankAccountName: bank.accountName,
+      bankAccountNumber: bank.accountNumber,
+    });
+    setReview(false);
   };
 
-  const chooseOption = async (option: PaymentOption) => {
-    if (!booking || !selectedBank) return;
+  const chooseOption = (option: PaymentOption) => {
+    if (!booking) { setPaymentOption(option); return; }
     setPaymentOption(option);
-    await selectBookingPayment(booking.id, option, selectedBank, booking.phpTotal);
-    setBooking({ ...booking, paymentOption: option, amountDuePhp: amountDuePhp(booking.phpTotal, option), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, option)), bankId: selectedBank.id, bankName: selectedBank.name, bankAccountName: selectedBank.accountName, bankAccountNumber: selectedBank.accountNumber });
+    setBooking({ ...booking, paymentOption: option, amountDuePhp: amountDuePhp(booking.phpTotal, option), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, option)) });
   };
-  const chooseBank = async (next: BankOption) => {
+  const chooseBank = (next: BankOption) => {
     setBankId(next.id);
     if (!booking) return;
-    await selectBookingPayment(booking.id, activeOption, next, booking.phpTotal);
     setBooking({ ...booking, bankId: next.id, bankName: next.name, bankAccountName: next.accountName, bankAccountNumber: next.accountNumber, paymentOption: activeOption, amountDuePhp: amountDuePhp(booking.phpTotal, activeOption), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, activeOption)) });
   };
   const uploadReceiptNow = async () => {
     if (!booking) return;
     if (!receiptFile) return setPayError('Please choose your receipt image first.');
+    const bank = selectedBank ?? banks.find(b => b.id === booking.bankId) ?? banks[0];
+    if (!bank) return setPayError('Please select a bank.');
     setPaying(true);
     setPayError('');
     try {
       const url = await storeImage(receiptFile);
-      await submitBookingReceipt(booking.id, url);
-      setBooking({ ...booking, receiptUrl: url, status: 'awaiting_confirmation' });
+      const created = await submitBookingForConfirmation({
+        draft: {
+          kind: 'daytour',
+          tourDate: details.date,
+          tourAdults: adults,
+          tourKids: kids,
+          guestName: details.name.trim(),
+          guestEmail: details.email.trim(),
+          guestPhone: details.phone.trim(),
+          notes: details.notes.trim(),
+          phpTotal: total,
+        },
+        option: activeOption,
+        bank,
+        receiptUrl: url,
+        holdMinutes: payments.holdMinutes || 20,
+      });
+      setBooking(created);
       setReceiptFile(null);
     } catch (caught) {
       setPayError(caught instanceof Error ? caught.message : 'Could not upload receipt.');
@@ -770,15 +788,15 @@ function DayTour() {
 
   return <section className="bg-[#f6f6f4] py-12 md:py-20"><div className={`${container} grid items-start gap-6 md:grid-cols-2 md:gap-12`}><div className="space-y-6"><div className="space-y-4"><Eyebrow>Day tour rates</Eyebrow><h1 className="text-[26px] leading-8 tracking-[.25px] uppercase md:text-[34px] md:leading-[42px]">Spend the day at<br className="hidden md:block" /> Camp John Hay</h1><div className="h-px w-12 bg-[#cbb17c]" /></div><div className="grid grid-cols-2 rounded-[2px] bg-[#36554d] text-center text-white">{[['Adults', adultLabel, adultPrice], ['Kids', kidLabel, childPrice]].map(([label, display]) => <div key={String(label)} className="space-y-2 border-r border-white/15 px-3 py-7 last:border-0"><p className="text-[26px] leading-[34px] tracking-[.25px] text-[#f0dfb8] md:text-[34px] md:leading-[42px]" style={{ fontVariationSettings: '"CTGR" 0, "wdth" 100' }}>{display}</p><p className={`${medium} text-[11px] leading-[14px] tracking-[1px] uppercase`}>{label}<span className="hidden md:inline"> · per person</span></p></div>)}</div><div className="flex items-center gap-3 border border-[#d5d2cc] bg-white p-4"><span className="text-[#7a6332]"><Icon>pets</Icon></span><p><strong className="font-['Poppins:Bold']">Pets stay free.</strong><span className="text-[#5a5556]"> {petNote.replace(/^Pets stay free\.\s*/i, '')}</span></p></div><div className="hidden pt-2 md:block">{stepList}</div></div>
       <form id="day-tour-booking" ref={formRef} className="space-y-5 rounded-[2px] border border-[#d5d2cc] bg-white p-5 shadow-sm md:p-8" onSubmit={e => { e.preventDefault(); setReview(true); }}>
-        {booking ? <div className="space-y-5"><div><Eyebrow>Payment instructions</Eyebrow><Heading>Complete your payment</Heading><p className="mt-2 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{booking.reference}</span></p></div>
+        {booking ? <div className="space-y-5"><div><Eyebrow>Payment instructions</Eyebrow><Heading>Complete your payment</Heading>{booking.reference ? <p className="mt-2 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{booking.reference}</span></p> : <p className="mt-2 text-[#5a5556]">Your booking is saved only after you submit your receipt.</p>}</div>
           <div className="space-y-2 border border-[#d5d2cc] bg-[#f6f6f4] p-4 text-[12px]"><div className="flex justify-between gap-3"><span>Total</span><span>{money(booking.phpTotal)}</span></div><div className="flex justify-between gap-3 border-t border-[#e5e1da] pt-2 font-['Poppins:Medium']"><span>Amount to pay now</span><span className="text-[#36554d]">{money(duePhp)}</span></div>{balancePhp > 0 && <div className="flex justify-between gap-3"><span>Balance at hotel</span><span>{money(balancePhp)}</span></div>}</div>
           <div className="space-y-2"><p className={labelStyle}>Payment option</p><div className="grid gap-2 sm:grid-cols-2"><button type="button" disabled={!fullEnabled} onClick={() => chooseOption('full')} className={`${button} ${activeOption==='full'?green:'border border-[#36554d] text-[#36554d]'} disabled:opacity-50`}>Full payment</button><button type="button" disabled={!halfEnabled} onClick={() => chooseOption('half')} className={`${button} ${activeOption==='half'?green:'border border-[#36554d] text-[#36554d]'} disabled:opacity-50`}>Half payment</button></div></div>
           <div className="space-y-2"><p className={labelStyle}>Bank</p><div className="grid gap-2 sm:grid-cols-2">{banks.map(bank => <button key={bank.id} type="button" onClick={() => chooseBank(bank)} className={`${button} ${selectedBank?.id===bank.id?green:'border border-[#36554d] text-[#36554d]'}`}>{bank.name}</button>)}</div>{selectedBank && <div className="border border-[#d5d2cc] bg-white p-4 text-[13px] space-y-1"><p><span className="text-[#717976]">Account name:</span> {selectedBank.accountName}</p><p><span className="text-[#717976]">Account number:</span> <span className="font-['Poppins:Medium']">{selectedBank.accountNumber}</span></p>{selectedBank.instructions && <p className="text-[11px] text-[#717976]">{selectedBank.instructions}</p>}</div>}</div>
           <div className="flex items-center gap-3 border border-[#e7dcc0] bg-[#fbf7ec] px-4 py-3 text-[#7a6332]"><Icon>schedule</Icon><p className="text-[12px]">Please complete payment within {payments.holdMinutes || 20} minutes and upload your receipt.</p></div>
           <div className="space-y-2"><p className={labelStyle}>Upload receipt</p><input type="file" accept="image/*" onChange={e => setReceiptFile(e.target.files?.[0] ?? null)} className="block w-full text-[12px] file:mr-3 file:rounded-[3px] file:border-0 file:bg-[#eef4f1] file:px-3 file:py-2 file:text-[11px] file:text-[#36554d]" />{receiptFile && <p className="text-[11px] text-[#717976]">{receiptFile.name}</p>}</div>
           {payError && <p role="alert" className="border border-[#e5cec9] bg-[#fbf3f2] px-3 py-2.5 text-[12px] text-[#9a3d33]">{payError}</p>}
-          <button type="button" onClick={uploadReceiptNow} disabled={paying} className={`${button} ${green} w-full disabled:opacity-50`}>{paying ? 'Uploading…' : 'Submit receipt'}</button>
-          {booking.receiptUrl && <p className="border border-[#c9dccf] bg-[#eef5ef] p-3 text-[12px] text-[#2f5b3f]">Receipt received. Our team will confirm your booking.</p>}
+          <button type="button" onClick={uploadReceiptNow} disabled={paying || booking.status === 'awaiting_confirmation'} className={`${button} ${green} w-full disabled:opacity-50`}>{paying ? 'Submitting…' : booking.status === 'awaiting_confirmation' ? 'Receipt submitted' : 'Submit receipt'}</button>
+          {booking.status === 'awaiting_confirmation' && <p className="border border-[#c9dccf] bg-[#eef5ef] p-3 text-[12px] text-[#2f5b3f]">Receipt received. Your booking was saved and our team will confirm it after checking the transfer.</p>}
         </div> : review ? <div className="space-y-5" role="region" aria-label="Day tour review"><Eyebrow>Day tour review</Eyebrow><Heading>Review your visit</Heading><dl className="space-y-3">{[['Tour date', details.date], ['Guests', `${adults} adults, ${kids} kids`], ['Name', details.name], ['Email', details.email], ['Phone', details.phone], ['Total', money(total)]].map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-3 border-b border-[#d5d2cc] pb-2"><dt>{key}</dt><dd className="break-all">{value}</dd></div>)}</dl>{payError && <p role="alert" className="border border-[#e5cec9] bg-[#fbf3f2] px-3 py-2.5 text-[12px] text-[#9a3d33]">{payError}</p>}<button type="button" data-payment onClick={startPayment} disabled={paying} className={`${button} ${green} w-full disabled:opacity-50`}>{paying ? 'Preparing…' : `Continue to payment · ${money(total)}`}</button><button type="button" onClick={() => setReview(false)} className={`${button} w-full border border-[#36554d] text-[#36554d]`}>Edit visit details</button></div> : <>
         <label className="block"><span className={`${labelStyle} flex items-center gap-2`}><img src={A + '108ba.svg'} alt="" width="16" height="16" className="hidden md:block" />Tour date *</span><input required type="date" min={new Date().toLocaleDateString('en-CA')} value={details.date} onChange={e => setDetails({ ...details, date: e.target.value })} className={field} /></label>
         <div className="grid grid-cols-2 gap-2">{[{ title: 'Adults', price: adultPrice, value: adults, change: setAdults, min: 1 }, { title: 'Kids', price: childPrice, value: kids, change: setKids, min: 0 }].map(c => <div key={c.title} className="min-w-0 border border-[#d5d2cc] p-1 md:flex md:flex-wrap md:items-center md:justify-between md:p-2"><div><p className={`${medium} text-[16px] leading-6`}>{c.title}<span className="text-[14px] md:hidden"> · {money(c.price)}</span></p><p className="hidden text-[#5a5556] md:block">{money(c.price)} each</p></div><Counter label={c.title} min={c.min} value={c.value} onChange={c.change} /></div>)}</div>

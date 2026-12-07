@@ -4,11 +4,8 @@ import { useContent } from './cms/content';
 import {
   amountDuePhp,
   bookingStayDates,
-  createBooking,
-  getBooking,
   php,
-  selectBookingPayment,
-  submitBookingReceipt,
+  submitBookingForConfirmation,
   type BankOption,
   type Booking,
   type PaymentOption,
@@ -99,86 +96,60 @@ export default function CheckoutPanel({
     if (!bankId && banks[0]) setBankId(banks[0].id);
   }, [bankId, banks]);
 
-  useEffect(() => {
-    if (!booking) return;
-    const id = window.setInterval(async () => {
-      const next = await getBooking(booking.id).catch(() => null);
-      if (next) setBooking(next);
-    }, 8000);
-    return () => window.clearInterval(id);
-  }, [booking?.id]);
+  // No booking is created until the receipt is submitted.
 
   const canContinue = Boolean(room && datesValid && guestName.trim() && guestEmail.trim() && guestPhone.trim());
 
-  const continueToPayment = async () => {
+  const continueToPayment = () => {
     setError('');
     if (!room) return setError('Please choose a room.');
     if (!datesValid) return setError('Please choose a valid check-in and check-out date.');
     if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) return setError('Please fill in your name, email address and phone number.');
     if (!banks.length) return setError('No payment bank is available right now. Please contact the hotel.');
     if (!fullEnabled && !halfEnabled) return setError('Payment options are currently unavailable. Please contact the hotel.');
-
-    setBusy(true);
-    try {
-      const created = await createBooking({
-        kind: 'stay',
-        roomId: room.id,
-        roomTitle: room.title,
-        checkIn,
-        checkOut,
-        nights,
-        adults: guests,
-        children,
-        guestName: guestName.trim(),
-        guestEmail: guestEmail.trim(),
-        guestPhone: guestPhone.trim(),
-        notes: notes.trim(),
-        phpTotal: totalPhp,
-      }, payments.holdMinutes || 20);
-      const option = !fullEnabled && halfEnabled ? 'half' : 'full';
-      await selectBookingPayment(created.id, option, selectedBank ?? banks[0], totalPhp);
-      const refreshed = await getBooking(created.id);
-      setPaymentOption(option);
-      setBooking(refreshed ?? { ...created, paymentOption: option, amountDuePhp: amountDuePhp(totalPhp, option), balancePhp: Math.max(0, totalPhp - amountDuePhp(totalPhp, option)), bankId: (selectedBank ?? banks[0]).id, bankName: (selectedBank ?? banks[0]).name, bankAccountName: (selectedBank ?? banks[0]).accountName, bankAccountNumber: (selectedBank ?? banks[0]).accountNumber });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'We could not start your booking. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const chooseOption = async (option: PaymentOption) => {
-    if (!booking || !selectedBank) return;
+    const option = !fullEnabled && halfEnabled ? 'half' : 'full';
+    const bank = selectedBank ?? banks[0];
     setPaymentOption(option);
-    setBusy(true);
-    setError('');
-    try {
-      await selectBookingPayment(booking.id, option, selectedBank, booking.phpTotal);
-      const refreshed = await getBooking(booking.id);
-      if (refreshed) setBooking(refreshed);
-      else setBooking({ ...booking, paymentOption: option, amountDuePhp: amountDuePhp(booking.phpTotal, option), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, option)) });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update the payment option.');
-    } finally {
-      setBusy(false);
-    }
+    setBankId(bank.id);
+    setBooking({
+      id: '',
+      kind: 'stay',
+      status: 'pending_payment',
+      reference: '',
+      guestName: guestName.trim(),
+      guestEmail: guestEmail.trim(),
+      guestPhone: guestPhone.trim(),
+      notes: notes.trim(),
+      roomId: room.id,
+      roomTitle: room.title,
+      checkIn,
+      checkOut,
+      nights,
+      adults: guests,
+      children,
+      phpTotal: totalPhp,
+      paymentOption: option,
+      amountDuePhp: amountDuePhp(totalPhp, option),
+      balancePhp: Math.max(0, totalPhp - amountDuePhp(totalPhp, option)),
+      holdMinutes: payments.holdMinutes || 20,
+      expiresAt: new Date(Date.now() + (payments.holdMinutes || 20) * 60_000).toISOString(),
+      bankId: bank.id,
+      bankName: bank.name,
+      bankAccountName: bank.accountName,
+      bankAccountNumber: bank.accountNumber,
+    });
   };
 
-  const chooseBank = async (next: BankOption) => {
-    if (!booking) { setBankId(next.id); return; }
+  const chooseOption = (option: PaymentOption) => {
+    setPaymentOption(option);
+    if (!booking) return;
+    setBooking({ ...booking, paymentOption: option, amountDuePhp: amountDuePhp(booking.phpTotal, option), balancePhp: Math.max(0, booking.phpTotal - amountDuePhp(booking.phpTotal, option)) });
+  };
+
+  const chooseBank = (next: BankOption) => {
     setBankId(next.id);
-    setBusy(true);
-    setError('');
-    try {
-      await selectBookingPayment(booking.id, activeOption, next, booking.phpTotal);
-      const refreshed = await getBooking(booking.id);
-      if (refreshed) setBooking(refreshed);
-      else setBooking({ ...booking, bankId: next.id, bankName: next.name, bankAccountName: next.accountName, bankAccountNumber: next.accountNumber });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update the bank.');
-    } finally {
-      setBusy(false);
-    }
+    if (!booking) return;
+    setBooking({ ...booking, bankId: next.id, bankName: next.name, bankAccountName: next.accountName, bankAccountNumber: next.accountNumber });
   };
 
   const copyValue = async (value: string, key: string) => {
@@ -194,13 +165,34 @@ export default function CheckoutPanel({
   const uploadReceiptNow = async () => {
     if (!booking) return;
     if (!receiptFile) return setError('Please choose your receipt image first.');
+    if (!room) return setError('Please choose a room.');
+    if (!selectedBank) return setError('Please select a bank.');
     setBusy(true);
     setError('');
     try {
       const url = await storeImage(receiptFile);
-      await submitBookingReceipt(booking.id, url);
-      const refreshed = await getBooking(booking.id);
-      setBooking(refreshed ?? { ...booking, receiptUrl: url, status: 'awaiting_confirmation' });
+      const created = await submitBookingForConfirmation({
+        draft: {
+          kind: 'stay',
+          roomId: room.id,
+          roomTitle: room.title,
+          checkIn,
+          checkOut,
+          nights,
+          adults: guests,
+          children,
+          guestName: guestName.trim(),
+          guestEmail: guestEmail.trim(),
+          guestPhone: guestPhone.trim(),
+          notes: notes.trim(),
+          phpTotal: totalPhp,
+        },
+        option: activeOption,
+        bank: selectedBank,
+        receiptUrl: url,
+        holdMinutes: payments.holdMinutes || 20,
+      });
+      setBooking(created);
       setReceiptFile(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not upload the receipt. Please try again.');
@@ -218,7 +210,7 @@ export default function CheckoutPanel({
           <div className="space-y-1">
             <p className="font-['Poppins:Medium'] text-[10px] tracking-[1.3px] text-[#7a6332] uppercase">Payment instructions</p>
             <h2 id="booking-title" className="text-[24px] leading-8">Complete your payment</h2>
-            <p className="text-[13px] leading-5 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{booking.reference}</span></p>
+            {booking.reference ? <p className="text-[13px] leading-5 text-[#5a5556]">Reference <span className="font-['Poppins:Medium'] text-[#2f2b2c]">{booking.reference}</span></p> : <p className="text-[13px] leading-5 text-[#5a5556]">Your booking is saved only after you submit your receipt.</p>}
           </div>
           <button type="button" onClick={onClose} aria-label="Close booking" className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-[#5a5556] hover:bg-[#f4f3ee]">×</button>
         </div>
@@ -285,14 +277,14 @@ export default function CheckoutPanel({
           <p className={label}>Upload transaction receipt</p>
           <input type="file" accept="image/*" onChange={event => setReceiptFile(event.target.files?.[0] ?? null)} className="block w-full text-[12px] text-[#5a5556] file:mr-3 file:rounded-[3px] file:border-0 file:bg-[#eef4f1] file:px-3 file:py-2 file:text-[11px] file:font-['Poppins:Medium'] file:text-[#36554d]" />
           {receiptFile && <p className="text-[11px] text-[#717976]">Selected: {receiptFile.name}</p>}
-          <button type="button" onClick={uploadReceiptNow} disabled={busy || !receiptFile} className={primary}><Upload size={15} />{busy ? 'Uploading…' : booking.receiptUrl ? 'Replace receipt' : 'Submit receipt'}</button>
-          {booking.receiptUrl && (
+          <button type="button" onClick={uploadReceiptNow} disabled={busy || !receiptFile || booking.status === 'awaiting_confirmation'} className={primary}><Upload size={15} />{busy ? 'Submitting…' : booking.status === 'awaiting_confirmation' ? 'Receipt submitted' : 'Submit receipt'}</button>
+          {booking.status === 'awaiting_confirmation' && (
             <div className="flex items-start gap-3 border border-[#c9dccf] bg-[#eef5ef] p-3 text-[#2f5b3f]">
               <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
               <div className="text-[12px] leading-5">
                 <p className="font-['Poppins:Medium']">Receipt received</p>
-                <p>Our team will confirm your payment. Keep your reference number: <span className="font-['Poppins:Medium']">{booking.reference}</span></p>
-                <a href={booking.receiptUrl} target="_blank" rel="noreferrer" className="underline">View uploaded receipt</a>
+                <p>Your booking was saved and our team will confirm your payment. Keep your reference number: <span className="font-['Poppins:Medium']">{booking.reference}</span></p>
+                {booking.receiptUrl && <a href={booking.receiptUrl} target="_blank" rel="noreferrer" className="underline">View uploaded receipt</a>}
               </div>
             </div>
           )}

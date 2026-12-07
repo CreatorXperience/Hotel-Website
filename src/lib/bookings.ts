@@ -119,23 +119,31 @@ function mapDocs(docs: Array<{ id: string; data: () => unknown }>): Booking[] {
   return docs.map(item => ({ ...(item.data() as Omit<Booking, 'id'>), id: item.id }));
 }
 
-export async function createBooking(draft: BookingDraft, holdMinutes = 20): Promise<Booking> {
-  const due = draft.phpTotal;
-  const booking: Omit<Booking, 'id'> = {
-    ...draft,
-    status: 'pending_payment',
-    reference: makeReference(),
-    paymentOption: 'full',
-    amountDuePhp: due,
-    balancePhp: 0,
-    holdMinutes,
-    expiresAt: new Date(Date.now() + holdMinutes * 60_000).toISOString(),
-    createdAt: new Date().toISOString(),
-  };
-
+export async function submitBookingForConfirmation(input: {
+  draft: BookingDraft;
+  option: PaymentOption;
+  bank: BankOption;
+  receiptUrl: string;
+  holdMinutes?: number;
+}): Promise<Booking> {
+  const totalPhp = input.draft.phpTotal;
+  const due = amountDuePhp(totalPhp, input.option);
   const firestore = requireDb();
   const ref = await addDoc(collection(firestore, 'bookings'), {
-    ...booking,
+    ...input.draft,
+    status: 'awaiting_confirmation' as BookingStatus,
+    reference: makeReference(),
+    paymentOption: input.option,
+    amountDuePhp: due,
+    balancePhp: Math.max(0, totalPhp - due),
+    holdMinutes: input.holdMinutes ?? 20,
+    expiresAt: new Date(Date.now() + (input.holdMinutes ?? 20) * 60_000).toISOString(),
+    bankId: input.bank.id,
+    bankName: input.bank.name,
+    bankAccountName: input.bank.accountName,
+    bankAccountNumber: input.bank.accountNumber,
+    receiptUrl: input.receiptUrl,
+    receiptUploadedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
   });
   const saved = await getDoc(ref);
@@ -148,34 +156,6 @@ export async function getBooking(id: string): Promise<Booking | null> {
   const snap = await getDoc(doc(firestore, 'bookings', id));
   if (!snap.exists()) return null;
   return { id: snap.id, ...(snap.data() as Omit<Booking, 'id'>) };
-}
-
-export async function selectBookingPayment(
-  bookingId: string,
-  option: PaymentOption,
-  bank: BankOption,
-  totalPhp: number,
-): Promise<void> {
-  const firestore = requireDb();
-  const due = amountDuePhp(totalPhp, option);
-  await updateDoc(doc(firestore, 'bookings', bookingId), {
-    paymentOption: option,
-    amountDuePhp: due,
-    balancePhp: Math.max(0, totalPhp - due),
-    bankId: bank.id,
-    bankName: bank.name,
-    bankAccountName: bank.accountName,
-    bankAccountNumber: bank.accountNumber,
-  });
-}
-
-export async function submitBookingReceipt(bookingId: string, receiptUrl: string): Promise<void> {
-  const firestore = requireDb();
-  await updateDoc(doc(firestore, 'bookings', bookingId), {
-    receiptUrl,
-    receiptUploadedAt: serverTimestamp(),
-    status: 'awaiting_confirmation' as BookingStatus,
-  });
 }
 
 export async function confirmBookingPayment(bookingId: string): Promise<void> {
