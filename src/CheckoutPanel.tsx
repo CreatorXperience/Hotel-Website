@@ -228,17 +228,17 @@ export default function CheckoutPanel({
         </div>
 
         <div className="space-y-3">
-          <p className={label}>Choose payment option</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" disabled={!fullEnabled || busy} onClick={() => chooseOption('full')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'full' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
+          {(fullEnabled || halfEnabled) && <p className={label}>Payment option</p>}
+          {(fullEnabled || halfEnabled) && <div className={`grid gap-2 ${fullEnabled && halfEnabled ? 'sm:grid-cols-2' : ''}`}>
+            {fullEnabled && <button type="button" disabled={busy} onClick={() => chooseOption('full')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'full' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
               <span className="block text-[13px] font-['Poppins:Medium']">Full payment</span>
               <span className="block text-[11px] text-[#717976]">{php(booking.phpTotal)}</span>
-            </button>
-            <button type="button" disabled={!halfEnabled || busy} onClick={() => chooseOption('half')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'half' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
+            </button>}
+            {halfEnabled && <button type="button" disabled={busy} onClick={() => chooseOption('half')} className={`min-h-12 rounded-[3px] border px-4 py-3 text-left transition-colors ${activeOption === 'half' ? 'border-[#36554d] bg-[#eef4f1]' : 'border-[#d5d2cc] bg-white'} disabled:opacity-50`}>
               <span className="block text-[13px] font-['Poppins:Medium']">Half payment</span>
               <span className="block text-[11px] text-[#717976]">{php(amountDuePhp(booking.phpTotal, 'half'))} now</span>
-            </button>
-          </div>
+            </button>}
+          </div>}
           {!fullEnabled && !halfEnabled && <p className="text-[11px] text-[#9a3d33]">Payment options are unavailable. Please contact the hotel.</p>}
         </div>
 
