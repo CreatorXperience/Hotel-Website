@@ -130,7 +130,7 @@ export default function RoomDetails({ roomTitle = '', onReserve, onAddRoom }: Ro
     <div className="min-h-screen bg-white text-[#303332]">
       <div className="mx-auto max-w-[1280px] px-5 py-8 md:px-10 md:py-10 lg:px-16">
         <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-[11px] text-[#8a8783]">
-          <a href="#home" className="transition-colors hover:text-[#36554d]">Rooms</a>
+          <a href="#allrooms" className="transition-colors hover:text-[#36554d]">Room and suites</a>
           <span aria-hidden="true">/</span>
           <a href={`#${wingHref}`} className="transition-colors hover:text-[#36554d]">{room.wing}</a>
           <span aria-hidden="true">/</span>

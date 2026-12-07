@@ -671,9 +671,9 @@ export const defaultContent: SiteContent = {
       secondaryLabel: 'Facilities',
       secondaryHref: '#facilities',
     },
-    homeRooms: { eyebrow: 'Stay with us', heading: 'Rooms & suites' },
+    homeRooms: { eyebrow: 'Stay with us', heading: 'Room and suites' },
     roomsPage: {
-      eyebrow: 'Rooms & suites',
+      eyebrow: 'Room and suites',
       heading: 'Find your room among the pines',
       description: 'From refined Garden Wing retreats to relaxed Forest Wing cabins, every room is designed for quiet comfort in Camp John Hay.',
       gardenLabel: 'Garden Wing rooms',

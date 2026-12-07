@@ -1313,7 +1313,7 @@ function CopyEditor({ copy, setCopy, wings, setWings, dining, setDining }: { cop
         </div>
       </EditorCard>
 
-      <EditorCard title="Rooms & suites page" description="The combined rooms page that shows both wings in separate sections.">
+      <EditorCard title="Room and suites page" description="The combined rooms page that shows both wings in separate sections.">
         <div className="grid gap-4 md:grid-cols-2">
           {field('Page small heading', copy.roomsPage.eyebrow, value => setCopy('roomsPage', { ...copy.roomsPage, eyebrow: value }))}
           {field('Page title', copy.roomsPage.heading, value => setCopy('roomsPage', { ...copy.roomsPage, heading: value }))}
@@ -1321,7 +1321,7 @@ function CopyEditor({ copy, setCopy, wings, setWings, dining, setDining }: { cop
           {field('Forest section label', copy.roomsPage.forestLabel, value => setCopy('roomsPage', { ...copy.roomsPage, forestLabel: value }))}
           <Field label="Page description" className="md:col-span-2"><FieldControl value={copy.roomsPage.description} onChange={value => setCopy('roomsPage', { ...copy.roomsPage, description: value })} rows={3} /></Field>
         </div>
-        <p className="mt-4 text-[11px] leading-5 text-[#8a8783]">Room photos, names, prices, and details are edited in the <strong>Rooms &amp; suites</strong> section.</p>
+        <p className="mt-4 text-[11px] leading-5 text-[#8a8783]">Room photos, names, prices, and details are edited in the <strong>Room and suites</strong> section.</p>
       </EditorCard>
 
       <EditorCard title="Food & beverage section" description="The dining section shown on the home page. Update the heading and the images/text for each card here.">
