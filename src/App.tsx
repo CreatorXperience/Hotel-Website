@@ -412,7 +412,7 @@ function App() {
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [datesOpen, setDatesOpen] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState('');
+  const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -425,7 +425,7 @@ function App() {
   const copy = content.copy;
   const email = content.site.email;
   const mail = `mailto:${email}`;
-  const activeRoom = selectedRoom || content.rooms[0]?.title || 'Superior Room';
+  const activeRoom = selectedRooms[0] || content.rooms[0]?.title || 'Superior Room';
   const homeSlides: HeroSlide[] = content.homeHero.map(({ ctaLabel, ctaHref, ...slide }) => ({
     ...slide,
     cta: ctaLabel ? { label: ctaLabel, href: ctaHref } : undefined,
@@ -467,8 +467,8 @@ function App() {
           : nav.find(n => n.href === '#' + page)?.label || (page === 'reservations' ? 'Book your stay' : 'Sitemap');
     document.title = `${label} | John Hay Hotels`;
   }, [page, activeRoom, nav]);
-  const book = (room = '') => { setSelectedRoom(room); location.hash = 'reservations'; window.scrollTo({ top: 0, behavior: 'instant' }); };
-  const openRoom = (room = '') => { setSelectedRoom(room); location.hash = 'roomdetails'; window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const book = (room = '') => { setSelectedRooms(room ? [room] : []); location.hash = 'reservations'; window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const openRoom = (room = '') => { location.hash = 'roomdetails'; window.scrollTo({ top: 0, behavior: 'instant' }); };
   const flat = ['daytour', 'reservations', 'roomdetails', 'sitemap', 'bookings'].includes(page);
   const darkHeader = page === 'daytour';
   const simpleFooter = ['daytour', 'gallery', 'offers'].includes(page);
@@ -543,7 +543,7 @@ function App() {
       {page === 'gallery' && <Gallery />}
       {page === 'offers' && <Offers />}
       {page === 'contact' && <Contact />}
-      {page === 'reservations' && <Reservations checkIn={checkIn} checkOut={checkOut} setCheckIn={setCheckIn} setCheckOut={setCheckOut} guests={guests} setGuests={setGuests} children={children} setChildren={setChildren} selectedRoom={selectedRoom} setSelectedRoom={setSelectedRoom} onConfirm={startBooking} />}
+      {page === 'reservations' && <Reservations checkIn={checkIn} checkOut={checkOut} setCheckIn={setCheckIn} setCheckOut={setCheckOut} guests={guests} setGuests={setGuests} children={children} setChildren={setChildren} selectedRooms={selectedRooms} setSelectedRooms={setSelectedRooms} onConfirm={startBooking} />}
       {page === 'bookings' && <MyBookings />}
       {page === 'roomdetails' && <RoomDetails key={activeRoom} roomTitle={activeRoom} onReserve={({ room, checkIn, checkOut, adults, children }) => { setCheckIn(checkIn); setCheckOut(checkOut); setGuests(adults); setChildren(children); book(room); }} onAddRoom={() => { location.hash = 'home'; window.setTimeout(() => document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }} />}
       {page === 'sitemap' && <section className={`${container} py-12 md:py-20`}><Heading>Sitemap</Heading><nav aria-label="Sitemap" className="mt-8 grid gap-2 sm:grid-cols-2">{[...nav, { label: 'Room and suites', href: '#allrooms' }, { label: 'Book your stay', href: '#reservations' }].filter((n, i, arr) => arr.findIndex(x => x.href === n.href) === i).map(n => <a key={n.label} href={n.href} className="flex min-h-11 items-center text-[#36554d] underline">{n.label}</a>)}</nav></section>}
@@ -593,8 +593,8 @@ function App() {
     />
     <dialog ref={dialog} onCancel={() => setBookingOpen(false)} onClick={e => { if (e.target === e.currentTarget) setBookingOpen(false); }} className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-32px)] max-w-xl overflow-auto border border-[#d5d2cc] bg-white p-5 text-[#2f2b2c] shadow-2xl backdrop:bg-black/65 sm:p-7" aria-labelledby="booking-title">
       <CheckoutPanel
-        selectedRoom={selectedRoom}
-        setSelectedRoom={setSelectedRoom}
+        key={`${bookingOpen ? 'open' : 'closed'}|${selectedRooms.join('|')}|${checkIn}|${checkOut}|${guests}|${children}`}
+        initialRoomTitles={selectedRooms}
         checkIn={checkIn}
         checkOut={checkOut}
         setCheckIn={setCheckIn}
@@ -810,26 +810,28 @@ function DayTour() {
 }
 type ReservationProps = {
   checkIn: string; checkOut: string; setCheckIn: (v: string) => void; setCheckOut: (v: string) => void;
-  guests: number; setGuests: (v: number) => void; children: number; setChildren: (v: number) => void; selectedRoom: string; setSelectedRoom: (v: string) => void; onConfirm: () => void;
+  guests: number; setGuests: (v: number) => void; children: number; setChildren: (v: number) => void; selectedRooms: string[]; setSelectedRooms: (v: string[] | ((current: string[]) => string[])) => void; onConfirm: () => void;
 };
-function Reservations({ checkIn, checkOut, setCheckIn, setCheckOut, guests, setGuests, children, setChildren, selectedRoom, setSelectedRoom, onConfirm }: ReservationProps) {
+function Reservations({ checkIn, checkOut, setCheckIn, setCheckOut, guests, setGuests, children, setChildren, selectedRooms, setSelectedRooms, onConfirm }: ReservationProps) {
   const { content } = useContent();
   const rooms = content.rooms;
   const [dateEdit, setDateEdit] = useState(false);
   const day = (offset: number) => { const date = new Date(); date.setDate(date.getDate() + offset); return date.toLocaleDateString('en-CA'); };
-  useEffect(() => { if (!checkIn) setCheckIn(day(1)); if (!checkOut) setCheckOut(day(3)); if (!selectedRoom) setSelectedRoom(rooms[0]?.title ?? 'Superior Room'); }, []);
+  useEffect(() => { if (!checkIn) setCheckIn(day(1)); if (!checkOut) setCheckOut(day(3)); }, []);
   const nights = Math.max(0, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000)) || 0;
-  const selectedRoomRecord = rooms.find(r => r.title === selectedRoom);
   const dateText = (value: string) => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Select date';
   const options = rooms.map(r => ({ ...r, wing: r.wing === 'garden' ? 'Garden Wing' : 'Forest Wing', price: r.priceValue, description: r.text }));
-  const firstTitle = rooms[0]?.title ?? 'Superior Room';
   const payments = content.payments;
-  const extraGuests = selectedRoomRecord ? Math.max(0, guests - selectedRoomRecord.baseGuests) : 0;
-  const nightly = selectedRoomRecord ? selectedRoomRecord.priceValue + extraGuests * selectedRoomRecord.extraGuestFee : NaN;
-  const estimated = nightly * nights;
+  const selectedOptions = options.filter(room => selectedRooms.includes(room.title));
+  const roomEstimate = (room: typeof options[number]) => {
+    const extraGuests = Math.max(0, guests - room.baseGuests);
+    return (room.priceValue + extraGuests * room.extraGuestFee) * nights;
+  };
+  const estimated = selectedOptions.reduce((sum, room) => sum + roomEstimate(room), 0);
   const halfNow = amountDuePhp(estimated, 'half');
-  return <section className="bg-[#f6f6f4] py-12"><div className={`${container} space-y-8`}><div className="space-y-3"><Eyebrow>Reservations</Eyebrow><h1 className="text-[26px] leading-8 uppercase md:text-[34px] md:leading-[42px]">Book your stay</h1><p className="hidden text-[#5a5556] md:block">Select your dates to see which rooms and suites are available. Tap a room to select it, or adjust quantities below.</p></div><div className="grid grid-cols-2 items-end gap-4 border border-[#d5d2cc] bg-white p-5 md:grid-cols-[2fr_1.2fr_1fr_auto] md:p-6"><div className="col-span-full space-y-2 md:col-span-1"><span className={labelStyle}>Check-in · Check-out</span><button onClick={() => setDateEdit(!dateEdit)} aria-expanded={dateEdit} className="flex min-h-11 w-full items-center gap-2 border border-[#d5d2cc] px-3"><Icon>calendar_today</Icon>{dateText(checkIn)} – {dateText(checkOut)}</button></div><div><p className={labelStyle}>Adults (12+)</p><div className="mt-2 border border-[#d5d2cc]"><Counter label="Adults" value={guests} min={1} onChange={setGuests} /></div></div><div><p className={labelStyle}>Children (2–11)</p><div className="mt-2 border border-[#d5d2cc]"><Counter label="Children" value={children} onChange={setChildren} /></div></div><p className="col-span-full flex min-h-11 items-center gap-2 text-[#36554d] md:col-span-1"><Icon>pets</Icon>Pets stay free</p>{dateEdit && <div className="col-span-full grid gap-4 sm:grid-cols-2"><label>Check-in<input type="date" min={day(0)} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut <= e.target.value) setCheckOut(''); }} className={field} /></label><label>Check-out<input type="date" min={checkIn || day(0)} value={checkOut} onChange={e => setCheckOut(e.target.value)} className={field} /></label></div>}</div>
-      <div className="grid items-start gap-8 md:grid-cols-[2.1fr_1fr]"><div className="space-y-6">{options.map(r => <article key={r.id} className={`grid overflow-hidden border bg-white md:grid-cols-[5fr_7fr] ${selectedRoom === r.title ? 'border-[#36554d]' : 'border-[#d5d2cc]'}`}><Photo file={r.file} alt={r.title} className="h-[220px] w-full md:h-full md:min-h-[210px]" /><div className="flex flex-col gap-3 p-6"><Eyebrow>{r.wing}<span className="hidden md:inline"> (Formerly {r.wing === 'Garden Wing' ? 'the Manor' : 'the Forest Lodge'})</span></Eyebrow><h2 className={`${medium} text-[20px] leading-7 uppercase`}>{r.title}</h2>{r.guests > 0 && <p className="flex items-center gap-2 text-[12px] text-[#5a5556]"><Users size={14} className="text-[#7a6332]" />Up to {r.guests} {r.guests === 1 ? 'guest' : 'guests'}</p>}<p className="flex-1 text-[#5a5556]">{r.description}</p><div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#d5d2cc] pt-3"><p className={`${medium} text-[16px]`}>{money(r.price)} / night</p><button aria-pressed={selectedRoom === r.title} onClick={() => setSelectedRoom(r.title)} className={`${button} ${green}`}>{selectedRoom === r.title ? 'Selected' : <><span className="hidden md:inline">Select room</span><span className="md:hidden">Select</span></>}</button></div></div></article>)}</div><aside className="space-y-5 border border-[#d5d2cc] bg-white p-6"><h2 className={`${medium} text-[20px] leading-7 uppercase`}>Stay summary</h2><dl className="space-y-3">{[['Dates', `${dateText(checkIn)} – ${dateText(checkOut)}`], ['Nights', `${nights} nights`], ['Selected room', selectedRoom || firstTitle], ['Guests', `${guests} adults${children ? `, ${children} children` : ''}`]].map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-2"><dt className="text-[#5a5556]">{key}</dt><dd>{value}</dd></div>)}</dl><div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d5d2cc] pt-4"><span className={medium}>Estimated Total</span><output className="text-[26px] leading-[34px] text-[#36554d]">{money(estimated)}</output></div>{Number.isFinite(estimated) && nights > 0 && (payments.halfPaymentEnabled !== false) && <p className="flex flex-wrap items-center justify-between gap-2 text-[12px]"><span className="text-[#5a5556]">Half payment option</span><span className="font-['Poppins:Medium'] text-[#36554d]">{money(halfNow)}</span></p>}<button disabled={!nights || !checkIn || checkIn < day(0)} onClick={onConfirm} className={`${button} ${green} w-full disabled:opacity-50`}>Continue to payment</button><p className="text-[#5a5556]">You’ll choose full or half payment, see bank details, and upload your receipt. No account needed.</p></aside></div>
+  const toggleRoom = (title: string) => setSelectedRooms(current => current.includes(title) ? current.filter(value => value !== title) : [...current, title]);
+  return <section className="bg-[#f6f6f4] py-12"><div className={`${container} space-y-8`}><div className="space-y-3"><Eyebrow>Reservations</Eyebrow><h1 className="text-[26px] leading-8 uppercase md:text-[34px] md:leading-[42px]">Book your stay</h1><p className="hidden text-[#5a5556] md:block">Select your dates, choose one or more rooms, then continue to payment.</p></div><div className="grid grid-cols-2 items-end gap-4 border border-[#d5d2cc] bg-white p-5 md:grid-cols-[2fr_1.2fr_1fr_auto] md:p-6"><div className="col-span-full space-y-2 md:col-span-1"><span className={labelStyle}>Check-in · Check-out</span><button onClick={() => setDateEdit(!dateEdit)} aria-expanded={dateEdit} className="flex min-h-11 w-full items-center gap-2 border border-[#d5d2cc] px-3"><Icon>calendar_today</Icon>{dateText(checkIn)} – {dateText(checkOut)}</button></div><div><p className={labelStyle}>Adults (12+)</p><div className="mt-2 border border-[#d5d2cc]"><Counter label="Adults" value={guests} min={1} onChange={setGuests} /></div></div><div><p className={labelStyle}>Children (2–11)</p><div className="mt-2 border border-[#d5d2cc]"><Counter label="Children" value={children} onChange={setChildren} /></div></div><p className="col-span-full flex min-h-11 items-center gap-2 text-[#36554d] md:col-span-1"><Icon>pets</Icon>Pets stay free</p>{dateEdit && <div className="col-span-full grid gap-4 sm:grid-cols-2"><label>Check-in<input type="date" min={day(0)} value={checkIn} onChange={e => { setCheckIn(e.target.value); if (checkOut <= e.target.value) setCheckOut(''); }} className={field} /></label><label>Check-out<input type="date" min={checkIn || day(0)} value={checkOut} onChange={e => setCheckOut(e.target.value)} className={field} /></label></div>}</div>
+      <div className="grid items-start gap-8 md:grid-cols-[2.1fr_1fr]"><div className="space-y-6">{options.map(r => { const selected = selectedRooms.includes(r.title); return <article key={r.id} className={`grid overflow-hidden border bg-white md:grid-cols-[5fr_7fr] ${selected ? 'border-[#36554d]' : 'border-[#d5d2cc]'}`}><Photo file={r.file} alt={r.title} className="h-[220px] w-full md:h-full md:min-h-[210px]" /><div className="flex flex-col gap-3 p-6"><Eyebrow>{r.wing}<span className="hidden md:inline"> (Formerly {r.wing === 'Garden Wing' ? 'the Manor' : 'the Forest Lodge'})</span></Eyebrow><h2 className={`${medium} text-[20px] leading-7 uppercase`}>{r.title}</h2>{r.guests > 0 && <p className="flex items-center gap-2 text-[12px] text-[#5a5556]"><Users size={14} className="text-[#7a6332]" />Up to {r.guests} {r.guests === 1 ? 'guest' : 'guests'}</p>}<p className="flex-1 text-[#5a5556]">{r.description}</p><div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-[#d5d2cc] pt-3"><p className={`${medium} text-[16px]`}>{money(r.price)} / night</p><button aria-pressed={selected} onClick={() => toggleRoom(r.title)} className={`${button} ${selected ? green : 'border border-[#36554d] text-[#36554d]'}`}>{selected ? 'Selected' : <><span className="hidden md:inline">Select room</span><span className="md:hidden">Select</span></>}</button></div></div></article>; })}</div><aside className="space-y-5 border border-[#d5d2cc] bg-white p-6"><h2 className={`${medium} text-[20px] leading-7 uppercase`}>Stay summary</h2><dl className="space-y-3"><div className="flex flex-wrap justify-between gap-2"><dt className="text-[#5a5556]">Dates</dt><dd>{dateText(checkIn)} – {dateText(checkOut)}</dd></div><div className="flex flex-wrap justify-between gap-2"><dt className="text-[#5a5556]">Nights</dt><dd>{nights} nights</dd></div><div className="flex flex-wrap justify-between gap-2"><dt className="text-[#5a5556]">Guests</dt><dd>{guests} adults{children ? `, ${children} children` : ''}</dd></div></dl><div className="space-y-2 border-t border-[#d5d2cc] pt-4"><p className="text-[11px] uppercase tracking-[0.8px] text-[#717976]">Selected rooms</p>{selectedOptions.length === 0 ? <p className="text-[12px] text-[#8a8783]">No rooms selected yet.</p> : <div className="space-y-2">{selectedOptions.map(room => <div key={room.id} className="flex items-start justify-between gap-3 text-[12px]"><span className="text-[#2f2b2c]">{room.title}</span><span className="text-[#5a5556]">{money(roomEstimate(room))}</span></div>)}</div>}</div><div aria-live="polite" className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d5d2cc] pt-4"><span className={medium}>Estimated Total</span><output className="text-[26px] leading-[34px] text-[#36554d]">{money(estimated)}</output></div>{Number.isFinite(estimated) && nights > 0 && (payments.halfPaymentEnabled !== false) && selectedOptions.length > 0 && <p className="flex flex-wrap items-center justify-between gap-2 text-[12px]"><span className="text-[#5a5556]">Half payment option</span><span className="font-['Poppins:Medium'] text-[#36554d]">{money(halfNow)}</span></p>}<button disabled={!nights || !checkIn || checkIn < day(0) || selectedOptions.length === 0} onClick={onConfirm} className={`${button} ${green} w-full disabled:opacity-50`}>Continue to payment</button><p className="text-[#5a5556]">You can select multiple rooms and pay for them in one payment. No account needed.</p></aside></div>
     </div></section>;
 }
 export default App;

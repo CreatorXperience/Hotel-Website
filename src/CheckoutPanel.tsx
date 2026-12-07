@@ -13,8 +13,7 @@ import {
 import { storeImage } from './lib/images';
 
 type CheckoutPanelProps = {
-  selectedRoom: string;
-  setSelectedRoom: (value: string) => void;
+  initialRoomTitles?: string[];
   checkIn: string;
   checkOut: string;
   setCheckIn: (value: string) => void;
@@ -58,8 +57,7 @@ function useCountdown(expiresAt?: string) {
 }
 
 export default function CheckoutPanel({
-  selectedRoom,
-  setSelectedRoom,
+  initialRoomTitles = [],
   checkIn,
   checkOut,
   setCheckIn,
@@ -84,9 +82,10 @@ export default function CheckoutPanel({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [copied, setCopied] = useState('');
   const [stage, setStage] = useState<'details' | 'payment'>('details');
+  const [selectedRoomTitle, setSelectedRoomTitle] = useState(initialRoomTitles[0] ?? '');
 
   const today = new Date().toLocaleDateString('en-CA');
-  const room = content.rooms.find(item => item.title === selectedRoom) ?? content.rooms[0];
+  const room = content.rooms.find(item => item.title === selectedRoomTitle) ?? content.rooms[0];
   const nights = Math.max(0, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)) || 0;
   const datesValid = Boolean(checkIn && checkOut && checkOut > checkIn && checkIn >= today);
   const extraGuests = room ? Math.max(0, guests - room.baseGuests) : 0;
@@ -112,6 +111,36 @@ export default function CheckoutPanel({
   useEffect(() => {
     if (!bankId && banks[0]) setBankId(banks[0].id);
   }, [bankId, banks]);
+
+  useEffect(() => {
+    if (!selectedRoomTitle && content.rooms[0]) setSelectedRoomTitle(content.rooms[0].title);
+  }, [selectedRoomTitle, content.rooms]);
+
+  useEffect(() => {
+    if (items.length || !checkIn || !checkOut || checkOut <= checkIn) return;
+    const titles = (initialRoomTitles.length ? initialRoomTitles : content.rooms[0] ? [content.rooms[0].title] : []).filter(Boolean);
+    const next = titles
+      .map(title => content.rooms.find(item => item.title === title))
+      .filter((item): item is typeof content.rooms[number] => Boolean(item))
+      .map((item, index) => {
+        const itemNights = Math.max(0, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)) || 0;
+        const extra = Math.max(0, guests - item.baseGuests);
+        const itemNightly = item.priceValue + extra * item.extraGuestFee;
+        return {
+          id: `${Date.now()}-${index}-${item.id}`,
+          roomId: item.id,
+          roomTitle: item.title,
+          checkIn,
+          checkOut,
+          nights: itemNights,
+          adults: guests,
+          children,
+          nightly: itemNightly,
+          phpTotal: itemNights * itemNightly,
+        };
+      });
+    if (next.length) setItems(next);
+  }, [items.length, initialRoomTitles, content.rooms, checkIn, checkOut, guests, children]);
 
   const canAdd = Boolean(room && datesValid);
 
@@ -348,13 +377,13 @@ export default function CheckoutPanel({
         <div className="space-y-1">
           <p className="font-['Poppins:Medium'] text-[10px] tracking-[1.3px] text-[#7a6332] uppercase">Booking details</p>
           <h2 id="booking-title" className="text-[24px] leading-8">Reserve your stay</h2>
-          <p className="text-[12px] leading-5 text-[#5a5556]">You can add more than one room booking before paying.</p>
+          <p className="text-[12px] leading-5 text-[#5a5556]">Review the selected rooms below. You can add or remove rooms, then pay once.</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close booking" className="-mt-1 flex size-10 shrink-0 items-center justify-center rounded-full text-[#5a5556] hover:bg-[#f4f3ee]">×</button>
       </div>
 
       <div className="space-y-4">
-        <label className="block"><span className={label}>Room</span><select value={room?.title ?? ''} onChange={event => setSelectedRoom(event.target.value)} className={field}>{content.rooms.map(item => <option key={item.id} value={item.title}>{item.title} · {php(item.priceValue)} / night</option>)}</select></label>
+        <label className="block"><span className={label}>Room</span><select value={room?.title ?? ''} onChange={event => setSelectedRoomTitle(event.target.value)} className={field}>{content.rooms.map(item => <option key={item.id} value={item.title}>{item.title} · {php(item.priceValue)} / night</option>)}</select></label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block"><span className={label}>Check-in</span><input type="date" min={today} value={checkIn} onChange={event => { setCheckIn(event.target.value); if (checkOut <= event.target.value) setCheckOut(''); }} className={field} /></label>
           <label className="block"><span className={label}>Check-out</span><input type="date" min={checkIn || today} value={checkOut} onChange={event => setCheckOut(event.target.value)} className={field} /></label>
@@ -412,7 +441,7 @@ export default function CheckoutPanel({
 
       {error && <p role="alert" className="border border-[#e5cec9] bg-[#fbf3f2] px-3 py-2.5 text-[12px] leading-4 text-[#9a3d33]">{error}</p>}
       <button type="button" onClick={continueToPayment} disabled={!allItems.length && !canAdd} className={primary}>Continue to payment{allItems.length > 0 ? ` (${allItems.length} ${allItems.length === 1 ? 'booking' : 'bookings'})` : ''}</button>
-      <p className="text-center text-[10px] leading-4 text-[#8a8783]">You can add more room bookings before paying. One receipt confirms them all.</p>
+      <p className="text-center text-[10px] leading-4 text-[#8a8783]">Selected rooms from the reservation page are listed below. You can add more rooms, then pay once with one receipt.</p>
     </div>
   );
 }
