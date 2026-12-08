@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock3, Copy, Landmark, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { useContent } from './cms/content';
 import {
@@ -83,6 +83,7 @@ export default function CheckoutPanel({
   const [copied, setCopied] = useState('');
   const [stage, setStage] = useState<'details' | 'payment'>('details');
   const [selectedRoomTitle, setSelectedRoomTitle] = useState(initialRoomTitles[0] ?? '');
+  const initializedItems = useRef(false);
 
   const today = new Date().toLocaleDateString('en-CA');
   const room = content.rooms.find(item => item.title === selectedRoomTitle) ?? content.rooms[0];
@@ -117,8 +118,9 @@ export default function CheckoutPanel({
   }, [selectedRoomTitle, content.rooms]);
 
   useEffect(() => {
-    if (items.length || !checkIn || !checkOut || checkOut <= checkIn) return;
-    const titles = (initialRoomTitles.length ? initialRoomTitles : content.rooms[0] ? [content.rooms[0].title] : []).filter(Boolean);
+    if (initializedItems.current || items.length || !checkIn || !checkOut || checkOut <= checkIn) return;
+    initializedItems.current = true;
+    const titles = [...new Set((initialRoomTitles.length ? initialRoomTitles : content.rooms[0] ? [content.rooms[0].title] : []).filter(Boolean))];
     const next = titles
       .map(title => content.rooms.find(item => item.title === title))
       .filter((item): item is typeof content.rooms[number] => Boolean(item))
