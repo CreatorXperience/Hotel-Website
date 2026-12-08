@@ -13,7 +13,7 @@ import {
 import { storeImage } from './lib/images';
 
 type CheckoutPanelProps = {
-  initialRoomTitles?: string[];
+  initialRoomIds?: string[];
   checkIn: string;
   checkOut: string;
   setCheckIn: (value: string) => void;
@@ -57,7 +57,7 @@ function useCountdown(expiresAt?: string) {
 }
 
 export default function CheckoutPanel({
-  initialRoomTitles = [],
+  initialRoomIds = [],
   checkIn,
   checkOut,
   setCheckIn,
@@ -82,7 +82,7 @@ export default function CheckoutPanel({
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [copied, setCopied] = useState('');
   const [stage, setStage] = useState<'details' | 'payment'>('details');
-  const [selectedRoomTitle, setSelectedRoomTitle] = useState(initialRoomTitles[0] ?? '');
+  const [selectedRoomTitle, setSelectedRoomTitle] = useState('');
   const initializedItems = useRef(false);
 
   const today = new Date().toLocaleDateString('en-CA');
@@ -120,9 +120,9 @@ export default function CheckoutPanel({
   useEffect(() => {
     if (initializedItems.current || items.length || !checkIn || !checkOut || checkOut <= checkIn) return;
     initializedItems.current = true;
-    const titles = [...new Set((initialRoomTitles.length ? initialRoomTitles : content.rooms[0] ? [content.rooms[0].title] : []).filter(Boolean))];
-    const next = titles
-      .map(title => content.rooms.find(item => item.title === title))
+    const ids = [...new Set((initialRoomIds.length ? initialRoomIds : content.rooms[0] ? [content.rooms[0].id] : []).filter(Boolean))];
+    const next = ids
+      .map(id => content.rooms.find(item => item.id === id))
       .filter((item): item is typeof content.rooms[number] => Boolean(item))
       .map((item, index) => {
         const itemNights = Math.max(0, Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000)) || 0;
@@ -142,7 +142,7 @@ export default function CheckoutPanel({
         };
       });
     if (next.length) setItems(next);
-  }, [items.length, initialRoomTitles, content.rooms, checkIn, checkOut, guests, children]);
+  }, [items.length, initialRoomIds, content.rooms, checkIn, checkOut, guests, children]);
 
   const canAdd = Boolean(room && datesValid);
 
