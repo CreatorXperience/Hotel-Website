@@ -413,6 +413,7 @@ function App() {
   const [checkOut, setCheckOut] = useState('');
   const [datesOpen, setDatesOpen] = useState(false);
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
+  const [activeRoom, setActiveRoom] = useState('');
   const [bookingOpen, setBookingOpen] = useState(false);
   const [offerOpen, setOfferOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -425,7 +426,6 @@ function App() {
   const copy = content.copy;
   const email = content.site.email;
   const mail = `mailto:${email}`;
-  const activeRoom = selectedRooms[0] || content.rooms[0]?.title || 'Superior Room';
   const homeSlides: HeroSlide[] = content.homeHero.map(({ ctaLabel, ctaHref, ...slide }) => ({
     ...slide,
     cta: ctaLabel ? { label: ctaLabel, href: ctaHref } : undefined,
@@ -467,8 +467,8 @@ function App() {
           : nav.find(n => n.href === '#' + page)?.label || (page === 'reservations' ? 'Book your stay' : 'Sitemap');
     document.title = `${label} | John Hay Hotels`;
   }, [page, activeRoom, nav]);
-  const book = (room = '') => { setSelectedRooms(room ? [room] : []); location.hash = 'reservations'; window.scrollTo({ top: 0, behavior: 'instant' }); };
-  const openRoom = (room = '') => { location.hash = 'roomdetails'; window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const book = (room = '') => { if (room) setActiveRoom(room); setSelectedRooms(room ? [room] : []); location.hash = 'reservations'; window.scrollTo({ top: 0, behavior: 'instant' }); };
+  const openRoom = (room = '') => { setActiveRoom(room); location.hash = 'roomdetails'; window.scrollTo({ top: 0, behavior: 'instant' }); };
   const flat = ['daytour', 'reservations', 'roomdetails', 'sitemap', 'bookings'].includes(page);
   const darkHeader = page === 'daytour';
   const simpleFooter = ['daytour', 'gallery', 'offers'].includes(page);
