@@ -98,7 +98,7 @@ export default function CheckoutPanel({
   const fullEnabled = payments.fullPaymentEnabled !== false;
   const halfEnabled = payments.halfPaymentEnabled !== false;
   const activeOption: PaymentOption = paymentOption === 'half' && halfEnabled ? 'half' : 'full';
-  const allItems = items.filter((item, index, list) => list.findIndex(candidate => candidate.roomId === item.roomId && candidate.checkIn === item.checkIn && candidate.checkOut === item.checkOut) === index);
+  const allItems = items;
   const grandTotal = allItems.reduce((sum, item) => sum + item.phpTotal, 0);
   const duePhp = amountDuePhp(grandTotal, activeOption);
   const balancePhp = Math.max(0, grandTotal - duePhp);
@@ -120,7 +120,7 @@ export default function CheckoutPanel({
   useEffect(() => {
     if (initializedItems.current || items.length || !checkIn || !checkOut || checkOut <= checkIn) return;
     initializedItems.current = true;
-    const ids = [...new Set((initialRoomIds.length ? initialRoomIds : content.rooms[0] ? [content.rooms[0].id] : []).filter(Boolean))];
+    const ids = (initialRoomIds.length ? initialRoomIds : content.rooms[0] ? [content.rooms[0].id] : []).filter(Boolean);
     const next = ids
       .map(id => content.rooms.find(item => item.id === id))
       .filter((item): item is typeof content.rooms[number] => Boolean(item))
@@ -150,7 +150,6 @@ export default function CheckoutPanel({
     setError('');
     if (!room) return setError('Please choose a room.');
     if (!datesValid) return setError('Please choose a valid check-in and check-out date.');
-    if (allItems.some(item => item.roomId === room.id && item.checkIn === checkIn && item.checkOut === checkOut)) return setError('This room is already selected for these dates.');
     setItems(current => [...current, {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       roomId: room.id,
